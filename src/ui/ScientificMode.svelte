@@ -17,6 +17,8 @@
   }
 
   const nb = new Notebook(load());
+  let { incoming, ontaken }: { incoming?: string; ontaken?: () => void } = $props();
+
   const ed = new LineEditor();
 
   let views = $state.raw(nb.views);
@@ -53,6 +55,16 @@
     error = undefined;
     preview = nb.preview(ed.text);
   }
+
+  // An example from the help: put it in the input line, ready to edit or run
+  $effect(() => {
+    if (incoming === undefined) return;
+    ed.set(incoming);
+    editingId = undefined;
+    second = false;
+    syncEditor();
+    ontaken?.();
+  });
 
   // Open at the newest lines
   onMount(() => {

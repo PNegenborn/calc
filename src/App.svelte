@@ -1,4 +1,7 @@
 <script lang="ts">
+  import GraphMode from './ui/GraphMode.svelte';
+  import HelpPanel from './ui/HelpPanel.svelte';
+  import type { Target } from './ui/help';
   import ProgrammerMode from './ui/ProgrammerMode.svelte';
   import ScientificMode from './ui/ScientificMode.svelte';
   import SimpleMode from './ui/SimpleMode.svelte';
@@ -17,32 +20,46 @@
   $effect(() => {
     localStorage.setItem('calc.mode', mode);
   });
+
+  let helpOpen = $state(false);
+  /** An example from the help, waiting to be put in the input line of a mode. */
+  let incoming = $state<string | undefined>();
+
+  function tryExample(target: Target, line: string) {
+    helpOpen = false;
+    mode = target;
+    incoming = line;
+  }
 </script>
 
 <main class="app">
-  <nav class="tabs" aria-label="mode">
-    {#each MODES as m (m.id)}
-      <button class:active={mode === m.id} aria-current={mode === m.id ? 'page' : undefined} onclick={() => (mode = m.id)}>
-        {m.label}
-      </button>
-    {/each}
-  </nav>
+  <div class="top">
+    <nav class="tabs" aria-label="mode">
+      {#each MODES as m (m.id)}
+        <button class:active={mode === m.id} aria-current={mode === m.id ? 'page' : undefined} onclick={() => (mode = m.id)}>
+          {m.label}
+        </button>
+      {/each}
+    </nav>
+    <button class="help-button" aria-label="help" aria-expanded={helpOpen} onclick={() => (helpOpen = true)}>?</button>
+  </div>
 
   <div class="mode">
     {#if mode === 'simple'}
       <SimpleMode />
     {:else if mode === 'scientific'}
-      <ScientificMode />
+      <ScientificMode {incoming} ontaken={() => (incoming = undefined)} />
     {:else if mode === 'programmer'}
       <ProgrammerMode />
     {:else}
-      <div class="soon">
-        <p>The graph mode is coming next.</p>
-        <button onclick={() => (mode = 'simple')}>Go to simple</button>
-      </div>
+      <GraphMode {incoming} ontaken={() => (incoming = undefined)} />
     {/if}
   </div>
 </main>
+
+{#if helpOpen}
+  <HelpPanel start={mode} onclose={() => (helpOpen = false)} ontry={tryExample} />
+{/if}
 
 <style>
   .app {
@@ -55,7 +72,26 @@
     padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   }
 
+  .top {
+    display: flex;
+    gap: 6px;
+  }
+  .help-button {
+    flex: none;
+    width: 38px;
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--text-dim);
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .help-button:active {
+    background: var(--key-active);
+  }
+
   .tabs {
+    flex: 1;
+    min-width: 0;
     display: flex;
     gap: 4px;
     padding: 4px;
@@ -79,19 +115,4 @@
     min-height: 0;
   }
 
-  .soon {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    color: var(--text-dim);
-  }
-  .soon button {
-    padding: 10px 18px;
-    border-radius: 12px;
-    background: var(--surface-raised);
-    color: var(--text);
-  }
 </style>

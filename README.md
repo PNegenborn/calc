@@ -5,7 +5,9 @@ A calculator that runs as a web app and can be installed as an app (PWA), offlin
 - **Simple**: big keys for everyday sums. ✅
 - **Scientific**: formulas, functions, variables and recursive sequences in a notebook that is kept between visits. ✅
 - **Programmer**: integers from 8 to 128 bit in HEX/DEC/OCT/BIN, a bit panel, logic operations and shifts, plus an IEEE-754 view for 16, 32 and 64 bit floats. ✅
-- **Graph**: plot functions and recursive sequences. (coming)
+- **Graph**: plot functions, sliders for variables, recursive sequences as points and cobweb diagrams; pan, zoom and trace. ✅
+
+The **?** button opens help for the current mode, with a reference of all functions and examples you can tap to try.
 
 It calculates with decimals (40 digits) instead of floats, so `0.1 + 0.2 = 0.3`.
 The input language is described in [docs/syntax.md](docs/syntax.md).
@@ -38,7 +40,8 @@ Every push to `main` is tested, built and published to GitHub Pages
 ## Structure
 
 ```
-src/core/   calculation engine: tokenizer → parser → evaluator, integers, IEEE-754
+src/core/   calculation engine: tokenizer → parser → evaluator, integers, IEEE-754,
+            and a fast float compiler for plotting
             (independent of the UI, fully tested)
 src/ui/     interface (Svelte): keypads as data, mode logic in .ts files
 tests/      Vitest
