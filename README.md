@@ -3,7 +3,8 @@
 Een rekenmachine die als webapp draait en te installeren is als app (PWA), ook offline.
 
 - **Eenvoudig**: grote knoppen voor het gewone rekenwerk. ✅
-- **Wetenschappelijk**: formules, functies, variabelen en een notebook. (volgt)
+- **Wetenschappelijk**: formules, functies, variabelen en recursieve reeksen in een notebook dat bewaard blijft. ✅
+- **Programmeur**: gehele getallen van 8 tot 128 bit in HEX/DEC/OCT/BIN, bitpaneel, logische bewerkingen en schuiven, plus een IEEE-754-weergave voor 16, 32 en 64 bit. ✅
 - **Grafiek**: functies en recursieve reeksen plotten. (volgt)
 
 Rekent met decimalen (40 cijfers) in plaats van floats, dus `0.1 + 0.2 = 0.3`.

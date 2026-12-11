@@ -73,12 +73,12 @@ describe('arithmetic with decimals', () => {
   });
 
   it('reports division by zero and bad powers', () => {
-    expect(fails('1/0').message).toMatch(/Deling door nul/);
+    expect(fails('1/0').message).toMatch(/Division by zero/);
     expect(fails('5 mod 0').message).toMatch(/mod 0/);
-    expect(fails('0^-1').message).toMatch(/negatieve macht/);
+    expect(fails('0^-1').message).toMatch(/negative power/);
     expect(fails('(-8)^(1/3)').hint).toMatch(/root/);
     expect(calc('(-2)^3')).toBe('-8');
-    expect(fails('(-3)!').message).toMatch(/negatief geheel/);
+    expect(fails('(-3)!').message).toMatch(/negative integer/);
   });
 
   it('reports errors with the span of the failing part', () => {
@@ -122,7 +122,7 @@ describe('constants and angles', () => {
     expect(calc('cos(90)')).toBe('0');
     expect(calc('cos(-720)')).toBe('1');
     expect(calc('tan(45)')).toBe('1');
-    expect(fails('tan(90)').message).toMatch(/bestaat niet/);
+    expect(fails('tan(90)').message).toMatch(/is undefined/);
     expect(calc('asin(1)')).toBe('90');
     expect(calc('atan2(1, -1)')).toBe('135');
   });
@@ -132,14 +132,14 @@ describe('constants and angles', () => {
     expect(calc('sin(pi)')).toBe('0');
     expect(calc('cos(pi/3)')).toBe('0.5');
     expect(calc('sin(30°)')).toBe('0.5');
-    expect(fails('tan(pi/2)').message).toMatch(/bestaat niet/);
+    expect(fails('tan(pi/2)').message).toMatch(/is undefined/);
     eng.setAngle('grad');
     expect(calc('sin(100)')).toBe('1');
     expect(calc('sin(90°)')).toBe('1');
   });
 
   it('refuses i until complex numbers exist', () => {
-    expect(fails('2i').message).toMatch(/fase 2/);
+    expect(fails('2i').message).toMatch(/phase 2/);
   });
 });
 
@@ -153,9 +153,9 @@ describe('functions', () => {
     expect(calc('log(1000)')).toBe('3');
     expect(calc('log(8, 2)')).toBe('3');
     expect(calc('log2(1024)')).toBe('10');
-    expect(fails('sqrt(-1)').hint).toMatch(/fase 2/);
+    expect(fails('sqrt(-1)').hint).toMatch(/phase 2/);
     expect(fails('ln(0)').message).toMatch(/> 0/);
-    expect(fails('asin(2)').message).toMatch(/-1 en 1/);
+    expect(fails('asin(2)').message).toMatch(/-1 and 1/);
   });
 
   it('evaluates rounding and number theory', () => {
@@ -168,7 +168,7 @@ describe('functions', () => {
     expect(calc('lcm(4, 6)')).toBe('12');
     expect(calc('nCr(49, 6)')).toBe('13983816');
     expect(calc('nPr(5, 2)')).toBe('20');
-    expect(fails('gcd(1.5, 3)').message).toMatch(/gehele/);
+    expect(fails('gcd(1.5, 3)').message).toMatch(/integer/);
   });
 
   it('computes the gamma function accurately', () => {
@@ -176,7 +176,7 @@ describe('functions', () => {
     expect(calc('gamma(0.5)^2')).toBe(calc('pi'));
     expect(calc('gamma(1/3)')).toBe('2.67893853470775');
     expect(calc('gamma(-0.5)')).toBe('-3.54490770181103');
-    expect(fails('gamma(-2)').message).toMatch(/pool/);
+    expect(fails('gamma(-2)').message).toMatch(/pole/);
     // Reference: Γ(n+½) = (2n)! / (4^n n!) · √π, computed exactly
     expect(calc('170.5!')).toBe('9.4833675668248e307');
     eng.run('gamma(171.5)');
@@ -184,9 +184,9 @@ describe('functions', () => {
   });
 
   it('checks the number of arguments', () => {
-    expect(fails('sin(1, 2)').message).toMatch(/verwacht 1 argument,/);
-    expect(fails('max()').message).toMatch(/minstens 1/);
-    expect(fails('log(1, 2, 3)').message).toMatch(/1 tot 2/);
+    expect(fails('sin(1, 2)').message).toMatch(/expects 1 argument,/);
+    expect(fails('max()').message).toMatch(/at least 1/);
+    expect(fails('log(1, 2, 3)').message).toMatch(/1 to 2/);
   });
 
   it('computes sums and products', () => {
@@ -194,7 +194,7 @@ describe('functions', () => {
     expect(calc('prod(k, 1, 5, k)')).toBe('120');
     expect(calc('sum(k, 1, 1000, 1/k^2)')).toBe('1.64393456668156');
     expect(calc('sum(k, 5, 1, k)')).toBe('0');
-    expect(fails('sum(2, 1, 3, 1)').message).toMatch(/naam/);
+    expect(fails('sum(2, 1, 3, 1)').message).toMatch(/name/);
   });
 });
 
@@ -215,7 +215,7 @@ describe('variables', () => {
   });
 
   it('detects circular formulas', () => {
-    expect(fails('a := b', 'b := a + 1', 'a').message).toMatch(/Kringverwijzing/);
+    expect(fails('a := b', 'b := a + 1', 'a').message).toMatch(/Circular reference/);
   });
 
   it('keeps ans and history references', () => {
@@ -226,16 +226,16 @@ describe('variables', () => {
   });
 
   it('protects builtin names', () => {
-    expect(fails('pi = 3').message).toMatch(/ingebouwd/);
-    expect(fails('sin(x) = x').message).toMatch(/ingebouwd/);
-    expect(fails('ans = 1').message).toMatch(/ingebouwd/);
+    expect(fails('pi = 3').message).toMatch(/built in/);
+    expect(fails('sin(x) = x').message).toMatch(/built in/);
+    expect(fails('ans = 1').message).toMatch(/built in/);
   });
 
   it('gives helpful errors for unknown names and misuse', () => {
-    expect(fails('foo + 1').message).toMatch(/Onbekende naam 'foo'/);
-    expect(fails('foo(1)').message).toMatch(/Onbekende functie/);
-    expect(fails('a = 3', 'a(2)').hint).toBe('bedoel je a*(…)?');
-    expect(fails('sin + 1').hint).toBe('gebruik sin(x)');
+    expect(fails('foo + 1').message).toMatch(/Unknown name 'foo'/);
+    expect(fails('foo(1)').message).toMatch(/Unknown function/);
+    expect(fails('a = 3', 'a(2)').hint).toBe('did you mean a*(…)?');
+    expect(fails('sin + 1').hint).toBe('use sin(x)');
     expect(fails('[1, 2]').message).toMatch(/Matrices/);
   });
 });
@@ -258,17 +258,17 @@ describe('user functions', () => {
 
   it('checks arity and name clashes', () => {
     expect(fails('f(x) = x', 'f(1, 2)').message).toMatch(/1 argument,/);
-    expect(fails('f(x) = x', 'f(x, y) = x').message).toMatch(/al 1 parameter/);
-    expect(fails('v = 1', 'v(x) = x').message).toMatch(/al een variabele/);
-    expect(fails('f(x) = x', 'f = 1').message).toMatch(/al een functie/);
+    expect(fails('f(x) = x', 'f(x, y) = x').message).toMatch(/already has 1 parameter/);
+    expect(fails('v = 1', 'v(x) = x').message).toMatch(/already a variable/);
+    expect(fails('f(x) = x', 'f = 1').message).toMatch(/already a function/);
   });
 
   it('allows recursion with if, up to a depth limit', () => {
     expect(calc('fac(n) = if(n <= 1, 1, n*fac(n-1))', 'fac(10)')).toBe('3628800');
     expect(calc('fac(500) > 0')).toBe('1');
     const e = fails('loop(n) = loop(n+1)', 'loop(1)');
-    expect(e.message).toMatch(/Recursie te diep/);
-    expect(e.hint).toMatch(/basisgevallen/);
+    expect(e.message).toMatch(/Recursion too deep/);
+    expect(e.hint).toMatch(/base cases/);
   });
 });
 
@@ -308,8 +308,8 @@ describe('recursive sequences', () => {
 
   it('restricts the domain to integers from the first base case', () => {
     calc('a(0) = 1', 'a(n) = 2a(n-1)');
-    expect(fails('a(-1)').message).toBe('a(n) bestaat alleen voor gehele n ≥ 0');
-    expect(fails('a(1.5)').message).toMatch(/gehele/);
+    expect(fails('a(-1)').message).toBe('a(n) only exists for integer n ≥ 0');
+    expect(fails('a(1.5)').message).toMatch(/integer/);
     expect(calc('a(10)')).toBe('1024');
   });
 
@@ -318,12 +318,12 @@ describe('recursive sequences', () => {
     calc('a(0) = 3');
     expect(calc('a(2)')).toBe('12');
     eng.undefineCase('a', '0');
-    expect(fails('a(2)').message).toMatch(/Recursie te diep/);
+    expect(fails('a(2)').message).toMatch(/Recursion too deep/);
   });
 
   it('refuses absurdly many terms', () => {
     calc('a(0) = 1', 'a(n) = a(n-1)');
-    expect(fails('a(10^9)').message).toMatch(/meer dan 100000 termen/);
+    expect(fails('a(10^9)').message).toMatch(/more than 100000 terms/);
   });
 });
 

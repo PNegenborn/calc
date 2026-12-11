@@ -143,7 +143,7 @@ describe('simple mode: sign and percent', () => {
 describe('simple mode: errors', () => {
   it('shows the error and keeps the input', () => {
     const v = keys('1÷0=').view();
-    expect(v.error).toBe('Deling door nul');
+    expect(v.error).toBe('Division by zero');
     expect(v.main).toBe('1 ÷ 0');
     expect(keys('⌫5=').view().main).toBe('0.2');
   });

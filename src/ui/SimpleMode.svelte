@@ -54,7 +54,7 @@
   <section class="display" aria-live="polite">
     <button
       class="history-button"
-      aria-label="geschiedenis"
+      aria-label="history"
       aria-expanded={historyOpen}
       onclick={() => (historyOpen = !historyOpen)}
     >
@@ -80,17 +80,17 @@
   </section>
 
   {#if historyOpen}
-    <div class="history" role="dialog" aria-label="geschiedenis">
+    <div class="history" role="dialog" aria-label="history">
       <header>
-        <h2>Geschiedenis</h2>
-        <button class="close" aria-label="sluiten" onclick={() => (historyOpen = false)}>
+        <h2>History</h2>
+        <button class="close" aria-label="close" onclick={() => (historyOpen = false)}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
         </button>
       </header>
       {#if view.history.length === 0}
-        <p class="empty">Je uitkomsten verschijnen hier. Tik op een uitkomst om ermee verder te rekenen.</p>
+        <p class="empty">Your results appear here. Tap a result to keep calculating with it.</p>
       {:else}
         <ol>
           {#each [...view.history].reverse() as e (e.n)}
@@ -102,7 +102,7 @@
             </li>
           {/each}
         </ol>
-        <button class="clear-history" onclick={clearHistory}>Geschiedenis wissen</button>
+        <button class="clear-history" onclick={clearHistory}>Clear history</button>
       {/if}
     </div>
   {/if}

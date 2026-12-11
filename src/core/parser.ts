@@ -76,20 +76,20 @@ class Parser {
   private unexpected(message?: string): CalcSyntaxError {
     const t = this.peek();
     if (t.kind === 'eof') {
-      return new CalcSyntaxError(message ?? 'De invoer is niet af', t.start, t.end);
+      return new CalcSyntaxError(message ?? 'The input is incomplete', t.start, t.end);
     }
     const shown = t.kind === 'histref' ? `#${t.value}` : t.value;
-    const hint = this.isOp('=', t) ? 'gebruik == om te vergelijken' : undefined;
-    return new CalcSyntaxError(message ?? `Onverwacht '${shown}'`, t.start, t.end, hint);
+    const hint = this.isOp('=', t) ? 'use == to compare' : undefined;
+    return new CalcSyntaxError(message ?? `Unexpected '${shown}'`, t.start, t.end, hint);
   }
 
   expectEnd(): void {
     const t = this.peek();
     if (t.kind === 'eof') return;
     if (this.isOp('..', t)) {
-      throw new CalcSyntaxError('Een bereik (..) kan alleen bij plot', t.start, t.end, 'bijvoorbeeld: plot f, 0..10');
+      throw new CalcSyntaxError('A range (..) can only be used with plot', t.start, t.end, 'for example: plot f, 0..10');
     }
-    if (this.isOp(')', t)) throw new CalcSyntaxError("Haakje ')' zonder '('", t.start, t.end);
+    if (this.isOp(')', t)) throw new CalcSyntaxError("')' without '('", t.start, t.end);
     throw this.unexpected();
   }
 
@@ -123,24 +123,24 @@ class Parser {
       for (const p of params) {
         if (p.kind !== 'var') continue;
         if (seen.has(p.name)) {
-          throw new CalcSyntaxError(`Parameter '${p.name}' komt twee keer voor`, p.span.start, p.span.end);
+          throw new CalcSyntaxError(`Parameter '${p.name}' appears twice`, p.span.start, p.span.end);
         }
         seen.add(p.name);
       }
       return { type: 'funcdef', name: lhs.name, params, body, span };
     }
     throw new CalcSyntaxError(
-      'Links van = moet een naam of functie staan', lhs.span.start, lhs.span.end,
-      'gebruik == om te vergelijken',
+      'Left of = must be a name or a function', lhs.span.start, lhs.span.end,
+      'use == to compare',
     );
   }
 
   private plot(): Statement {
     const start = this.next().start;
     if (this.isOp('=') || this.isOp(':=')) {
-      throw this.unexpected("'plot' is een gereserveerd woord");
+      throw this.unexpected("'plot' is a reserved word");
     }
-    if (this.peek().kind === 'eof') throw this.unexpected('Wat wil je plotten?');
+    if (this.peek().kind === 'eof') throw this.unexpected('What do you want to plot?');
 
     const items: Expr[] = [];
     const options: PlotOption[] = [];
@@ -158,7 +158,7 @@ class Parser {
       } else {
         const e = this.expr(0);
         if (this.isOp('..')) {
-          if (range) throw this.unexpected('Er mag maar één bereik bij plot staan');
+          if (range) throw this.unexpected('plot takes only one range');
           this.next();
           const to = this.expr(0);
           range = { from: e, to, span: { start: e.span.start, end: to.span.end } };
@@ -171,7 +171,7 @@ class Parser {
     }
     this.expectEnd();
     if (items.length === 0) {
-      throw new CalcSyntaxError('Wat wil je plotten?', start, this.prevEnd);
+      throw new CalcSyntaxError('What do you want to plot?', start, this.prevEnd);
     }
     return { type: 'plot', items, range, options, span: { start, end: this.prevEnd } };
   }
@@ -208,8 +208,8 @@ class Parser {
         if (info.bp === BP.compare) {
           if (comparedAt !== undefined) {
             throw new CalcSyntaxError(
-              'Vergelijkingen kun je niet aan elkaar rijgen', comparedAt, t.end,
-              'gebruik haakjes, bijvoorbeeld (a < b) == (b < c)',
+              'Comparisons cannot be chained', comparedAt, t.end,
+              'use parentheses, for example (a < b) == (b < c)',
             );
           }
           comparedAt = t.start;
@@ -224,7 +224,7 @@ class Parser {
       if (this.startsOperand(t)) {
         if (BP.implicit <= minBp) break;
         if (t.kind === 'number') {
-          throw new CalcSyntaxError('Getal direct na een uitdrukking', t.start, t.end, 'gebruik * om te vermenigvuldigen');
+          throw new CalcSyntaxError('Number right after an expression', t.start, t.end, 'use * to multiply');
         }
         const right = this.expr(BP.implicit);
         left = {
@@ -258,14 +258,14 @@ class Parser {
 
       case 'name': {
         if (t.value === 'mod') {
-          throw new CalcSyntaxError("'mod' mist een linkerkant", t.start, t.end, 'bijvoorbeeld 17 mod 5');
+          throw new CalcSyntaxError("'mod' is missing its left side", t.start, t.end, 'for example 17 mod 5');
         }
         if (RESERVED.has(t.value)) {
-          throw new CalcSyntaxError(`'${t.value}' kan alleen aan het begin van een plot-opdracht`, t.start, t.end);
+          throw new CalcSyntaxError(`'${t.value}' can only be used at the start of a plot command`, t.start, t.end);
         }
         if (this.isOp('(')) {
           this.next();
-          const args = this.commaList(')', `Haakje ')' ontbreekt na de argumenten van ${t.value}`);
+          const args = this.commaList(')', `Missing ')' after the arguments of ${t.value}`);
           return { type: 'call', name: t.value, args, span: span(this.prevEnd) };
         }
         return { type: 'name', name: t.value, span: span(t.end) };
@@ -274,9 +274,9 @@ class Parser {
       case 'op':
         switch (t.value) {
           case '(': {
-            if (this.isOp(')')) throw this.unexpected('Lege haakjes');
+            if (this.isOp(')')) throw this.unexpected('Empty parentheses');
             const inner = this.expr(0);
-            const close = this.expectOp(')', "Haakje ')' ontbreekt");
+            const close = this.expectOp(')', "Missing ')'");
             // The span includes the parentheses, so errors highlight "(3-3)" and not "3-3".
             return { ...inner, span: span(close.end) };
           }
@@ -289,7 +289,7 @@ class Parser {
           case '[':
             return this.matrix(t);
           case '{': {
-            const items = this.commaList('}', "Accolade '}' ontbreekt");
+            const items = this.commaList('}', "Missing '}'");
             return { type: 'list', items, span: span(this.prevEnd) };
           }
         }
@@ -297,7 +297,7 @@ class Parser {
 
     this.pos--; // point the error at the offending token
     if (t.kind === 'eof') this.pos++;
-    throw this.unexpected(t.kind === 'eof' ? 'De invoer is niet af' : undefined);
+    throw this.unexpected(t.kind === 'eof' ? 'The input is incomplete' : undefined);
   }
 
   /** Comma-separated expressions up to and including `close`. Allows an empty list. */
@@ -319,7 +319,7 @@ class Parser {
   }
 
   private matrix(open: Token): Expr {
-    if (this.isOp(']')) throw this.unexpected('Lege matrix');
+    if (this.isOp(']')) throw this.unexpected('Empty matrix');
     const rows: Expr[][] = [[]];
     for (;;) {
       rows[rows.length - 1]!.push(this.expr(0));
@@ -329,7 +329,7 @@ class Parser {
         this.next();
         rows.push([]);
       } else {
-        this.expectOp(']', "Haak ']' ontbreekt");
+        this.expectOp(']', "Missing ']'");
         break;
       }
     }
@@ -337,7 +337,7 @@ class Parser {
     const bad = rows.find((r) => r.length !== width);
     if (bad) {
       throw new CalcSyntaxError(
-        `Niet alle rijen zijn even lang (${width} en ${bad.length})`, open.start, this.prevEnd,
+        `Not all rows have the same length (${width} and ${bad.length})`, open.start, this.prevEnd,
       );
     }
     return { type: 'matrix', rows, span: { start: open.start, end: this.prevEnd } };
@@ -368,7 +368,7 @@ function toParam(e: Expr): Param {
   }
 
   throw new CalcSyntaxError(
-    'Ongeldige parameter', e.span.start, e.span.end,
-    'gebruik een naam (x), een geheel getal (0) of een verschuiving (n+1)',
+    'Invalid parameter', e.span.start, e.span.end,
+    'use a name (x), an integer (0) or a shift (n+1)',
   );
 }

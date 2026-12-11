@@ -50,19 +50,19 @@ function cos(x: Dec, mode: AngleMode): Dec {
 
 function tan(x: Dec, mode: AngleMode): Dec {
   const c = cos(x, mode);
-  if (c.isZero()) throw new CalcEvalError(`tan(${x.toString()}) bestaat niet`);
+  if (c.isZero()) throw new CalcEvalError(`tan(${x.toString()}) is undefined`);
   return snap(sin(x, mode).div(c));
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 function requireInteger(name: string, ...xs: Dec[]): void {
-  if (!xs.every(isInteger)) throw new CalcEvalError(`${name} werkt alleen met gehele getallen`);
+  if (!xs.every(isInteger)) throw new CalcEvalError(`${name} only works with integers`);
 }
 
 function nonNegativeIntegers(name: string, ...xs: Dec[]): void {
   requireInteger(name, ...xs);
-  if (xs.some((x) => x.isNeg())) throw new CalcEvalError(`${name} werkt alleen met getallen ≥ 0`);
+  if (xs.some((x) => x.isNeg())) throw new CalcEvalError(`${name} only works with numbers ≥ 0`);
 }
 
 function gcd2(a: Dec, b: Dec): Dec {
@@ -73,10 +73,10 @@ function gcd2(a: Dec, b: Dec): Dec {
 }
 
 function nthRoot(x: Dec, n: Dec): Dec {
-  if (n.isZero()) throw new CalcEvalError('De 0-de machtswortel bestaat niet');
+  if (n.isZero()) throw new CalcEvalError('The 0th root is undefined');
   if (x.isNeg()) {
     if (isInteger(n) && n.mod(2).abs().eq(1)) return x.neg().pow(new D(1).div(n)).neg();
-    throw new CalcEvalError('Even wortel van een negatief getal', undefined, 'complexe getallen volgen in fase 2');
+    throw new CalcEvalError('Even root of a negative number', undefined, 'complex numbers come in phase 2');
   }
   return x.pow(new D(1).div(n));
 }
@@ -95,22 +95,22 @@ const f1 = (fn: (x: Dec, mode: AngleMode) => Dec): Builtin => ({ min: 1, max: 1,
 export const BUILTINS: Record<string, Builtin> = {
   // roots, powers, logarithms
   sqrt: f1((x) => {
-    if (x.isNeg()) throw new CalcEvalError('√ van een negatief getal', undefined, 'complexe getallen volgen in fase 2');
+    if (x.isNeg()) throw new CalcEvalError('√ of a negative number', undefined, 'complex numbers come in phase 2');
     return x.sqrt();
   }),
   cbrt: f1((x) => x.cbrt()),
   root: { min: 2, max: 2, fn: ([x, n]) => nthRoot(x!, n!) },
   exp: f1((x) => x.exp()),
   ln: f1((x) => {
-    if (x.lte(0)) throw new CalcEvalError('ln werkt alleen met getallen > 0');
+    if (x.lte(0)) throw new CalcEvalError('ln only works with numbers > 0');
     return x.ln();
   }),
   log: {
     min: 1, max: 2,
     fn: ([x, b]) => {
-      if (x!.lte(0)) throw new CalcEvalError('log werkt alleen met getallen > 0');
+      if (x!.lte(0)) throw new CalcEvalError('log only works with numbers > 0');
       if (b === undefined) return x!.log(10);
-      if (b.lte(0) || b.eq(1)) throw new CalcEvalError('Het grondtal van log moet > 0 en ≠ 1 zijn');
+      if (b.lte(0) || b.eq(1)) throw new CalcEvalError('The base of log must be > 0 and ≠ 1');
       return x!.ln().div(b.ln());
     },
   },
@@ -122,11 +122,11 @@ export const BUILTINS: Record<string, Builtin> = {
   cos: f1(cos),
   tan: f1(tan),
   asin: f1((x, m) => {
-    if (x.abs().gt(1)) throw new CalcEvalError('asin werkt alleen tussen -1 en 1');
+    if (x.abs().gt(1)) throw new CalcEvalError('asin only works between -1 and 1');
     return fromRadians(x.asin(), m);
   }),
   acos: f1((x, m) => {
-    if (x.abs().gt(1)) throw new CalcEvalError('acos werkt alleen tussen -1 en 1');
+    if (x.abs().gt(1)) throw new CalcEvalError('acos only works between -1 and 1');
     return fromRadians(x.acos(), m);
   }),
   atan: f1((x, m) => fromRadians(x.atan(), m)),
@@ -138,11 +138,11 @@ export const BUILTINS: Record<string, Builtin> = {
   tanh: f1((x) => x.tanh()),
   asinh: f1((x) => x.asinh()),
   acosh: f1((x) => {
-    if (x.lt(1)) throw new CalcEvalError('acosh werkt alleen met getallen ≥ 1');
+    if (x.lt(1)) throw new CalcEvalError('acosh only works with numbers ≥ 1');
     return x.acosh();
   }),
   atanh: f1((x) => {
-    if (x.abs().gte(1)) throw new CalcEvalError('atanh werkt alleen tussen -1 en 1 (exclusief)');
+    if (x.abs().gte(1)) throw new CalcEvalError('atanh only works strictly between -1 and 1');
     return x.atanh();
   }),
 
@@ -157,7 +157,7 @@ export const BUILTINS: Record<string, Builtin> = {
     min: 1, max: 2,
     fn: ([x, n]) => {
       const places = n ?? new D(0);
-      if (!isInteger(places) || places.isNeg()) throw new CalcEvalError('round: aantal decimalen moet een geheel getal ≥ 0 zijn');
+      if (!isInteger(places) || places.isNeg()) throw new CalcEvalError('round: number of decimals must be an integer ≥ 0');
       return x!.toDecimalPlaces(places.toNumber(), D.ROUND_HALF_UP);
     },
   },

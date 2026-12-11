@@ -110,14 +110,14 @@ export class Engine {
 
   private checkDefinable(name: string, span: Span): void {
     if (isBuiltinName(name) || RESERVED.has(name)) {
-      throw new CalcEvalError(`'${name}' is ingebouwd en kan niet opnieuw gedefinieerd worden`, span);
+      throw new CalcEvalError(`'${name}' is built in and cannot be redefined`, span);
     }
   }
 
   private assign(name: string, mode: 'value' | 'formula', expr: Expr, span: Span): EvalResult {
     this.checkDefinable(name, span);
     if (this.funcs.has(name)) {
-      throw new CalcEvalError(`'${name}' is al een functie`, span, 'kies een andere naam');
+      throw new CalcEvalError(`'${name}' is already a function`, span, 'choose another name');
     }
     if (mode === 'value') {
       const value = this.evaluate(expr);
@@ -139,12 +139,12 @@ export class Engine {
   private defineCase(name: string, params: Param[], body: Expr, span: Span): EvalResult {
     this.checkDefinable(name, span);
     if (this.vars.has(name)) {
-      throw new CalcEvalError(`'${name}' is al een variabele`, span, 'kies een andere naam');
+      throw new CalcEvalError(`'${name}' is already a variable`, span, 'choose another name');
     }
     let f = this.funcs.get(name);
     if (f && f.arity !== params.length) {
       throw new CalcEvalError(
-        `'${name}' heeft al ${f.arity} parameter${f.arity === 1 ? '' : 's'}`, span,
+        `'${name}' already has ${f.arity} parameter${f.arity === 1 ? '' : 's'}`, span,
       );
     }
     if (!f) {
@@ -164,7 +164,7 @@ export class Engine {
       return this.eval(e, scope);
     } catch (err) {
       if (err instanceof RangeError && /call stack/i.test(err.message)) {
-        throw new CalcEvalError('Recursie te diep', e.span, 'gebruik basisgevallen, zoals a(0) = 1, zodat het als reeks wordt berekend');
+        throw new CalcEvalError('Recursion too deep', e.span, 'use base cases, such as a(0) = 1, so it is computed as a sequence');
       }
       throw err;
     }
@@ -180,7 +180,7 @@ export class Engine {
 
       case 'histref': {
         const v = this.cellValue(e.cell);
-        if (!v) throw new CalcEvalError(`Cel #${e.cell} heeft geen resultaat`, e.span);
+        if (!v) throw new CalcEvalError(`Cell #${e.cell} has no result`, e.span);
         return v;
       }
 
@@ -208,11 +208,11 @@ export class Engine {
         return this.call(e, scope);
 
       case 'matrix':
-        throw new CalcEvalError('Matrices komen in een latere fase', e.span);
+        throw new CalcEvalError('Matrices come in a later phase', e.span);
       case 'list':
-        throw new CalcEvalError('Lijsten komen in een latere fase', e.span);
+        throw new CalcEvalError('Lists come in a later phase', e.span);
     }
-    throw new CalcEvalError('Onbekende uitdrukking');
+    throw new CalcEvalError('Unknown expression');
   }
 
   private binary(op: string, a: Dec, b: Dec, e: Expr): Value {
@@ -221,10 +221,10 @@ export class Engine {
       case '-': return real(a.minus(b));
       case '*': return real(a.times(b));
       case '/':
-        if (b.isZero()) throw new CalcEvalError('Deling door nul', e.span);
+        if (b.isZero()) throw new CalcEvalError('Division by zero', e.span);
         return real(a.div(b));
       case 'mod':
-        if (b.isZero()) throw new CalcEvalError('mod 0 bestaat niet', e.span);
+        if (b.isZero()) throw new CalcEvalError('mod 0 is undefined', e.span);
         // Result has the sign of the divisor, like in mathematics: -7 mod 3 = 2
         return real(a.minus(b.times(a.div(b).floor())));
       case '^': return real(this.power(a, b, e.span));
@@ -235,15 +235,15 @@ export class Engine {
       case '>': return bool(a.gt(b) && !nearlyEqual(a, b));
       case '>=': return bool(a.gt(b) || nearlyEqual(a, b));
     }
-    throw new CalcEvalError(`Onbekende operator ${op}`, e.span);
+    throw new CalcEvalError(`Unknown operator ${op}`, e.span);
   }
 
   private power(a: Dec, b: Dec, span: Span): Dec {
-    if (a.isZero() && b.isNeg()) throw new CalcEvalError('0 tot een negatieve macht bestaat niet', span);
+    if (a.isZero() && b.isNeg()) throw new CalcEvalError('0 to a negative power is undefined', span);
     if (a.isNeg() && !isInteger(b)) {
       throw new CalcEvalError(
-        'Negatief grondtal met een gebroken exponent', span,
-        'gebruik root(x, n) voor oneven wortels; complexe getallen volgen in fase 2',
+        'Negative base with a fractional exponent', span,
+        'use root(x, n) for odd roots; complex numbers come in phase 2',
       );
     }
     return a.pow(b);
@@ -257,7 +257,7 @@ export class Engine {
     if (def) {
       if (def.mode === 'value') return def.value;
       if (this.resolving.has(name)) {
-        throw new CalcEvalError(`Kringverwijzing: '${name}' hangt van zichzelf af`, span);
+        throw new CalcEvalError(`Circular reference: '${name}' depends on itself`, span);
       }
       this.resolving.add(name);
       try {
@@ -270,14 +270,14 @@ export class Engine {
     const c = CONSTANTS[name];
     if (c) return real(c);
     if (name === 'ans') {
-      if (!this.ans) throw new CalcEvalError('Er is nog geen vorig resultaat (ans)', span);
+      if (!this.ans) throw new CalcEvalError('There is no previous result yet (ans)', span);
       return this.ans;
     }
-    if (name === 'i') throw new CalcEvalError('Complexe getallen komen in fase 2', span);
+    if (name === 'i') throw new CalcEvalError('Complex numbers come in phase 2', span);
     if (this.funcs.has(name) || name in BUILTINS || SPECIAL_FORMS.has(name)) {
-      throw new CalcEvalError(`'${name}' is een functie`, span, `gebruik ${name}(x)`);
+      throw new CalcEvalError(`'${name}' is a function`, span, `use ${name}(x)`);
     }
-    throw new CalcEvalError(`Onbekende naam '${name}'`, span);
+    throw new CalcEvalError(`Unknown name '${name}'`, span);
   }
 
   // ── calls ──────────────────────────────────────────────────────────────────
@@ -290,7 +290,7 @@ export class Engine {
     const user = this.funcs.get(name);
     if (user) {
       if (args.length !== user.arity) {
-        throw new CalcEvalError(`${name} verwacht ${user.arity} argument${user.arity === 1 ? '' : 'en'}, niet ${args.length}`, span);
+        throw new CalcEvalError(`${name} expects ${user.arity} argument${user.arity === 1 ? '' : 's'}, not ${args.length}`, span);
       }
       return this.callUser(user, args.map((a) => real1(this.eval(a, scope))), span);
     }
@@ -300,19 +300,19 @@ export class Engine {
     }
 
     if (scope.has(name) || this.vars.has(name) || name in CONSTANTS) {
-      throw new CalcEvalError(`'${name}' is geen functie`, span, `bedoel je ${name}*(…)?`);
+      throw new CalcEvalError(`'${name}' is not a function`, span, `did you mean ${name}*(…)?`);
     }
-    throw new CalcEvalError(`Onbekende functie '${name}'`, span);
+    throw new CalcEvalError(`Unknown function '${name}'`, span);
   }
 
   private callBuiltin(name: string, args: Dec[], span: Span): Value {
     const b = BUILTINS[name]!;
     if (args.length < b.min || args.length > b.max) {
-      const expected = b.min === b.max ? `${b.min}` : b.max === Infinity ? `minstens ${b.min}` : `${b.min} tot ${b.max}`;
-      throw new CalcEvalError(`${name} verwacht ${expected} argument${b.min === 1 && b.max === 1 ? '' : 'en'}, niet ${args.length}`, span);
+      const expected = b.min === b.max ? `${b.min}` : b.max === Infinity ? `at least ${b.min}` : `${b.min} to ${b.max}`;
+      throw new CalcEvalError(`${name} expects ${expected} argument${b.min === 1 && b.max === 1 ? '' : 's'}, not ${args.length}`, span);
     }
     const r = this.guard(() => b.fn(args, this.angle), span);
-    if (r.isNaN()) throw new CalcEvalError(`${name}: resultaat bestaat niet`, span);
+    if (r.isNaN()) throw new CalcEvalError(`${name}: result is undefined`, span);
     return real(r);
   }
 
@@ -336,7 +336,7 @@ export class Engine {
       const a = args[i]!;
       if (!isInteger(a) || a.lt(min)) {
         const p = f.arity === 1 ? 'n' : `argument ${i + 1}`;
-        throw new CalcEvalError(`${f.name}(${p}) bestaat alleen voor gehele ${p} ≥ ${min}`, span);
+        throw new CalcEvalError(`${f.name}(${p}) only exists for integer ${p} ≥ ${min}`, span);
       }
     });
 
@@ -355,7 +355,7 @@ export class Engine {
       const n = args[0]!.toNumber();
       const start = Math.max(seq.minimum[0], (memo.filled ?? seq.minimum[0] - 1) + 1);
       if (n - start > MAX_TERMS) {
-        throw new CalcEvalError(`${f.name}(${n}) vraagt meer dan ${MAX_TERMS} termen`, span);
+        throw new CalcEvalError(`${f.name}(${n}) needs more than ${MAX_TERMS} terms`, span);
       }
       for (let k = start; k < n; k++) {
         const kKey = String(k);
@@ -373,10 +373,10 @@ export class Engine {
   private invoke(f: UserFunction, args: Dec[], span: Span): Value {
     const match = matchCase(f, args);
     if (!match) {
-      throw new CalcEvalError(`Geen definitie van ${f.name} past bij ${f.name}(${args.map((a) => a.toString()).join(', ')})`, span);
+      throw new CalcEvalError(`No definition of ${f.name} matches ${f.name}(${args.map((a) => a.toString()).join(', ')})`, span);
     }
     if (this.depth >= MAX_DEPTH) {
-      throw new CalcEvalError('Recursie te diep', span, 'gebruik basisgevallen, zoals a(0) = 1, zodat het als reeks wordt berekend');
+      throw new CalcEvalError('Recursion too deep', span, 'use base cases, such as a(0) = 1, so it is computed as a sequence');
     }
     this.depth++;
     try {
@@ -392,24 +392,24 @@ export class Engine {
     const { name, args, span } = e;
 
     if (name === 'if') {
-      if (args.length !== 3) throw new CalcEvalError('if verwacht 3 argumenten: if(voorwaarde, dan, anders)', span);
+      if (args.length !== 3) throw new CalcEvalError('if expects 3 arguments: if(condition, then, else)', span);
       const cond = real1(this.eval(args[0]!, scope));
       return this.eval(cond.isZero() ? args[2]! : args[1]!, scope);
     }
 
     // sum(k, from, to, expr) / prod(k, from, to, expr)
     if (args.length !== 4) {
-      throw new CalcEvalError(`${name} verwacht 4 argumenten: ${name}(k, van, tot, uitdrukking)`, span);
+      throw new CalcEvalError(`${name} expects 4 arguments: ${name}(k, from, to, expression)`, span);
     }
     const [v, fromE, toE, body] = args as [Expr, Expr, Expr, Expr];
-    if (v.type !== 'name') throw new CalcEvalError(`Het eerste argument van ${name} moet een naam zijn`, v.span);
+    if (v.type !== 'name') throw new CalcEvalError(`The first argument of ${name} must be a name`, v.span);
     const from = real1(this.eval(fromE, scope));
     const to = real1(this.eval(toE, scope));
     if (!isInteger(from) || !isInteger(to)) {
-      throw new CalcEvalError(`De grenzen van ${name} moeten gehele getallen zijn`, span);
+      throw new CalcEvalError(`The bounds of ${name} must be integers`, span);
     }
     if (to.minus(from).gt(MAX_TERMS)) {
-      throw new CalcEvalError(`${name} over meer dan ${MAX_TERMS} termen`, span);
+      throw new CalcEvalError(`${name} over more than ${MAX_TERMS} terms`, span);
     }
     let acc = new D(name === 'sum' ? 0 : 1);
     const inner = new Map(scope);

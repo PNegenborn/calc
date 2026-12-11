@@ -1,11 +1,14 @@
 <script lang="ts">
+  import ProgrammerMode from './ui/ProgrammerMode.svelte';
+  import ScientificMode from './ui/ScientificMode.svelte';
   import SimpleMode from './ui/SimpleMode.svelte';
 
-  type Mode = 'simple' | 'scientific' | 'graph';
+  type Mode = 'simple' | 'scientific' | 'programmer' | 'graph';
   const MODES: { id: Mode; label: string }[] = [
-    { id: 'simple', label: 'Eenvoudig' },
-    { id: 'scientific', label: 'Wetenschappelijk' },
-    { id: 'graph', label: 'Grafiek' },
+    { id: 'simple', label: 'Simple' },
+    { id: 'scientific', label: 'Scientific' },
+    { id: 'programmer', label: 'Programmer' },
+    { id: 'graph', label: 'Graph' },
   ];
 
   const stored = localStorage.getItem('calc.mode');
@@ -17,7 +20,7 @@
 </script>
 
 <main class="app">
-  <nav class="tabs" aria-label="stand">
+  <nav class="tabs" aria-label="mode">
     {#each MODES as m (m.id)}
       <button class:active={mode === m.id} aria-current={mode === m.id ? 'page' : undefined} onclick={() => (mode = m.id)}>
         {m.label}
@@ -28,10 +31,14 @@
   <div class="mode">
     {#if mode === 'simple'}
       <SimpleMode />
+    {:else if mode === 'scientific'}
+      <ScientificMode />
+    {:else if mode === 'programmer'}
+      <ProgrammerMode />
     {:else}
       <div class="soon">
-        <p>{mode === 'scientific' ? 'De wetenschappelijke stand' : 'De grafiekstand'} komt hierna.</p>
-        <button onclick={() => (mode = 'simple')}>Naar eenvoudig</button>
+        <p>The graph mode is coming next.</p>
+        <button onclick={() => (mode = 'simple')}>Go to simple</button>
       </div>
     {/if}
   </div>

@@ -47,7 +47,7 @@ describe('parser: precedence (syntax.md §3)', () => {
   });
 
   it('refuses chained comparisons', () => {
-    expect(err('a < b < c').message).toMatch(/rijgen/);
+    expect(err('a < b < c').message).toMatch(/chained/);
   });
 });
 
@@ -71,8 +71,8 @@ describe('parser: implicit multiplication', () => {
 
   it('refuses a number after an expression', () => {
     expect(err('2 3').hint).toMatch(/\*/);
-    expect(err('(1+2)3').message).toMatch(/Getal/);
-    expect(err('x 2').message).toMatch(/Getal/);
+    expect(err('(1+2)3').message).toMatch(/Number/);
+    expect(err('x 2').message).toMatch(/Number/);
   });
 
   it('treats name( as a call, even with a space', () => {
@@ -98,8 +98,8 @@ describe('parser: literals and containers', () => {
   });
 
   it('rejects ragged and empty matrices', () => {
-    expect(err('[1, 2; 3]').message).toMatch(/even lang/);
-    expect(err('[]').message).toMatch(/Lege matrix/);
+    expect(err('[1, 2; 3]').message).toMatch(/same length/);
+    expect(err('[]').message).toMatch(/Empty matrix/);
   });
 });
 
@@ -116,11 +116,11 @@ describe('parser: definitions (syntax.md §5)', () => {
 
   it('rejects invalid left-hand sides', () => {
     const e = err('2x = 4');
-    expect(e.message).toMatch(/Links van =/);
+    expect(e.message).toMatch(/Left of =/);
     expect(e.hint).toMatch(/==/);
-    expect(err('f(x^2) = 1').message).toMatch(/Ongeldige parameter/);
-    expect(err('f(0.5) = 1').message).toMatch(/Ongeldige parameter/);
-    expect(err('f(x, x) = 1').message).toMatch(/twee keer/);
+    expect(err('f(x^2) = 1').message).toMatch(/Invalid parameter/);
+    expect(err('f(0.5) = 1').message).toMatch(/Invalid parameter/);
+    expect(err('f(x, x) = 1').message).toMatch(/twice/);
   });
 
   it('hints at == when = appears inside an expression', () => {
@@ -165,19 +165,19 @@ describe('parser: plot (syntax.md §7)', () => {
   });
 
   it('rejects malformed plot commands', () => {
-    expect(err('plot').message).toMatch(/plotten/);
-    expect(err('plot 0..5').message).toMatch(/plotten/);
-    expect(err('plot f, 0..1, 2..3').message).toMatch(/één bereik/);
-    expect(err('plot = 3').message).toMatch(/gereserveerd/);
+    expect(err('plot').message).toMatch(/plot\?/);
+    expect(err('plot 0..5').message).toMatch(/plot\?/);
+    expect(err('plot f, 0..1, 2..3').message).toMatch(/one range/);
+    expect(err('plot = 3').message).toMatch(/reserved/);
   });
 
   it('only allows a range in a plot command', () => {
-    expect(err('1..5').message).toMatch(/alleen bij plot/);
+    expect(err('1..5').message).toMatch(/only be used with plot/);
   });
 
   it('keeps reserved words out of expressions', () => {
     expect(err('2 + plot').message).toMatch(/plot/);
-    expect(err('mod 3').message).toMatch(/linkerkant/);
+    expect(err('mod 3').message).toMatch(/left side/);
   });
 });
 
@@ -190,20 +190,20 @@ describe('parser: statements and errors', () => {
 
   it('reports unfinished input at the end', () => {
     const e = err('1+');
-    expect(e.message).toMatch(/niet af/);
+    expect(e.message).toMatch(/incomplete/);
     expect([e.start, e.end]).toEqual([2, 2]);
   });
 
   it('reports missing and stray parentheses', () => {
-    expect(err('(1+2').message).toMatch(/\)' ontbreekt/);
+    expect(err('(1+2').message).toMatch(/Missing '\)'/);
     expect(err('sin(1').message).toMatch(/sin/);
-    expect(err('1+2)').message).toMatch(/zonder/);
-    expect(err('()').message).toMatch(/Lege haakjes/);
+    expect(err('1+2)').message).toMatch(/without/);
+    expect(err('()').message).toMatch(/Empty parentheses/);
   });
 
   it('points at the offending token', () => {
     const e = err('1 + * 2');
-    expect(e.message).toBe("Onverwacht '*'");
+    expect(e.message).toBe("Unexpected '*'");
     expect([e.start, e.end]).toEqual([4, 5]);
   });
 

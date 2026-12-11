@@ -47,14 +47,14 @@ describe('tokenizer: numbers', () => {
   });
 
   it('rejects bad radix literals', () => {
-    expect(err('0x').message).toMatch(/hexadecimaal/);
-    expect(err('0b102').message).toMatch(/binair/);
-    expect(err('0x1G').message).toMatch(/hexadecimaal/);
+    expect(err('0x').message).toMatch(/hexadecimal/);
+    expect(err('0b102').message).toMatch(/binary/);
+    expect(err('0x1G').message).toMatch(/hexadecimal/);
   });
 
   it('rejects more than one decimal point', () => {
     const e = err('1.2.3');
-    expect(e.message).toMatch(/decimaalpunt/);
+    expect(e.message).toMatch(/decimal point/);
     expect([e.start, e.end]).toEqual([0, 5]);
   });
 
@@ -118,7 +118,7 @@ describe('tokenizer: history and comments', () => {
   });
 
   it('rejects # without a number', () => {
-    expect(err('# 7').message).toMatch(/celnummer/);
+    expect(err('# 7').message).toMatch(/cell number/);
   });
 
   it('skips // comments', () => {

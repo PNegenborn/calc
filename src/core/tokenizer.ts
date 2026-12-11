@@ -41,9 +41,9 @@ const isUnicodeLetter = (c: string | undefined): boolean =>
   c !== undefined && c > '\x7f' && /\p{L}/u.test(c);
 
 const RADIX: Record<string, { base: number; digits: RegExp; label: string }> = {
-  x: { base: 16, digits: /[0-9A-Fa-f]/, label: 'hexadecimaal' },
-  b: { base: 2, digits: /[01]/, label: 'binair' },
-  o: { base: 8, digits: /[0-7]/, label: 'octaal' },
+  x: { base: 16, digits: /[0-9A-Fa-f]/, label: 'hexadecimal' },
+  b: { base: 2, digits: /[01]/, label: 'binary' },
+  o: { base: 8, digits: /[0-7]/, label: 'octal' },
 };
 
 export function tokenize(src: string): Token[] {
@@ -70,7 +70,7 @@ export function tokenize(src: string): Token[] {
       let j = i + 1;
       while (isDigit(src[j])) j++;
       if (j === i + 1) {
-        throw new CalcSyntaxError('Na # moet een celnummer staan', i, i + 1, 'bijvoorbeeld #3');
+        throw new CalcSyntaxError('# must be followed by a cell number', i, i + 1, 'for example #3');
       }
       tokens.push({ kind: 'histref', value: String(Number(src.slice(i + 1, j))), start: i, end: j });
       i = j;
@@ -119,7 +119,7 @@ export function tokenize(src: string): Token[] {
       continue;
     }
 
-    throw new CalcSyntaxError(`Onbekend teken '${c}'`, i, i + 1);
+    throw new CalcSyntaxError(`Unknown character '${c}'`, i, i + 1);
   }
 
   tokens.push({ kind: 'eof', value: '', start: src.length, end: src.length });
@@ -134,10 +134,10 @@ function readNumber(src: string, start: number): Token {
     let j = start + 2;
     while (j < src.length && digits.test(src[j]!)) j++;
     if (j === start + 2) {
-      throw new CalcSyntaxError(`Geen ${label} cijfers na 0${prefix}`, start, j);
+      throw new CalcSyntaxError(`No ${label} digits after 0${prefix}`, start, j);
     }
     if (isAsciiNamePart(src[j]) || src[j] === '.') {
-      throw new CalcSyntaxError(`Ongeldig ${label} getal`, start, j + 1);
+      throw new CalcSyntaxError(`Invalid ${label} number`, start, j + 1);
     }
     const value = BigInt('0' + prefix + src.slice(start + 2, j)).toString();
     return { kind: 'number', value, start, end: j };
@@ -162,7 +162,7 @@ function readNumber(src: string, start: number): Token {
   if (src[j] === '.' && src[j + 1] !== '.') {
     let k = j + 1;
     while (isDigit(src[k])) k++;
-    throw new CalcSyntaxError('Ongeldig getal: meer dan één decimaalpunt', start, k);
+    throw new CalcSyntaxError('Invalid number: more than one decimal point', start, k);
   }
 
   return { kind: 'number', value: normalizeNumber(src.slice(start, j)), start, end: j };

@@ -40,7 +40,7 @@ export function lnGamma(x: Dec): Dec {
 /** Γ(x) for every real x except 0, -1, -2, ... */
 export function gamma(x: Dec): Dec {
   if (isInteger(x)) {
-    if (x.lte(0)) throw new CalcEvalError(`Γ(${x.toString()}) bestaat niet (pool)`);
+    if (x.lte(0)) throw new CalcEvalError(`Γ(${x.toString()}) is undefined (pole)`);
     if (x.lte(PRODUCT_MAX + 1)) return factorialProduct(x.toNumber() - 1);
   }
   if (x.lt(0.5)) {
@@ -53,7 +53,7 @@ export function gamma(x: Dec): Dec {
 /** x! for every real x except negative integers. */
 export function factorial(x: Dec): Dec {
   if (isInteger(x)) {
-    if (x.isNeg()) throw new CalcEvalError('Faculteit van een negatief geheel getal bestaat niet');
+    if (x.isNeg()) throw new CalcEvalError('Factorial of a negative integer is undefined');
     if (x.lte(PRODUCT_MAX)) return factorialProduct(x.toNumber());
   }
   return gamma(x.plus(1));

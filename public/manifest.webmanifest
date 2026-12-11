@@ -1,7 +1,7 @@
 {
   "name": "calc",
   "short_name": "calc",
-  "description": "Rekenmachine: eenvoudig, wetenschappelijk en met grafieken",
+  "description": "Calculator: simple, scientific, programmer and graphs",
   "lang": "nl",
   "id": "./",
   "start_url": "./",
