@@ -3,6 +3,7 @@
   import { type EntryView, Graph, type GraphState, type View } from './graph';
   import type { NotebookState } from './notebook';
   import PlotCanvas from './PlotCanvas.svelte';
+  import { upgradeView, viewFromBounds } from './plotmath';
 
   let { incoming, ontaken }: { incoming?: string; ontaken?: () => void } = $props();
 
@@ -24,7 +25,7 @@
   let views = $state.raw(graph.views);
   let drawables = $state.raw(graph.drawables);
   let angle = $state<AngleMode>(graph.angle);
-  let view = $state<View | undefined>(stored?.view);
+  let view = $state<View | undefined>(upgradeView(stored?.view));
   let input = $state('');
   let editingId = $state<number | undefined>();
   let inputEl: HTMLInputElement | undefined = $state();
@@ -111,9 +112,10 @@
     if (ex.cobweb && last) graph.setCobweb(last.id, true);
     // Show where the example happens
     if (plotWidth > 0) {
-      if (ex.cobweb) view = { cx: 0.5, cy: 0.5, scale: Math.min(plotWidth, plotHeight) / 1.4 };
-      else if (ex.label === 'Sequence') view = { cx: 10, cy: 2.5, scale: plotWidth / 24 };
-      else view = { cx: 0, cy: 0, scale: plotWidth / 20 };
+      const size = { width: plotWidth, height: plotHeight };
+      if (ex.cobweb) view = viewFromBounds({ xmin: -0.1, xmax: 1.1, ymin: -0.15, ymax: 1.15 }, size);
+      else if (ex.label === 'Sequence') view = viewFromBounds({ xmin: -2, xmax: 22, ymin: -0.5, ymax: 5 }, size);
+      else view = { cx: 0, cy: 0, sx: plotWidth / 20, sy: plotWidth / 20 };
     }
     refresh();
   }

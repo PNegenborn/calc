@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import type { Drawable, View } from './graph';
   import {
-    type Size, bounds, formatTick, formatValue, fromPx, gridStep, homeView, sampleCurve, toPx, toPy, zoomAt,
+    type Size, bounds, fitY, formatBound, formatTick, formatValue, fromPx, gridStep, homeView, sampleCurve, squareView, toPx, toPy,
+    viewFromBounds, visibleValues, zoomAt,
   } from './plotmath';
 
   let { drawables, view = $bindable(), names, onviewend }: {
@@ -19,6 +20,8 @@
   let box: HTMLDivElement | undefined = $state();
   let size = $state<Size>({ width: 0, height: 0 });
   let traceX = $state<number | undefined>();
+  /** Width of the widest y label, measured while drawing (for grabbing the y axis). */
+  let yLabelWidth = 30;
 
   const COLORS = {
     minor: 'rgba(255,255,255,0.035)',
@@ -34,7 +37,7 @@
       if (!box) return;
       const r = box.getBoundingClientRect();
       size = { width: Math.round(r.width), height: Math.round(r.height) };
-      if (!view || view.scale <= 0) view = homeView(size);
+      if (!view || !(view.sx > 0) || !(view.sy > 0)) view = homeView(size);
     });
     ro.observe(box!);
     return () => ro.disconnect();
@@ -71,29 +74,40 @@
     if (trace !== undefined) traceOverlay(g, trace, items, v, s);
   }
 
+  /** Where the axis labels go (also where you grab an axis to stretch it). */
+  function labelPlaces(v: View, s: Size, yLabelWidth = 30) {
+    const ax = toPx(0, v, s);
+    const ay = toPy(0, v, s);
+    return {
+      labelY: Math.min(Math.max(ay + 4, 4), s.height - 16),
+      labelX: Math.min(Math.max(ax - 5, yLabelWidth + 4), s.width - 5),
+    };
+  }
+
   function grid(g: CanvasRenderingContext2D, v: View, s: Size) {
     const { xmin, xmax, ymin, ymax } = bounds(v, s);
-    const { major, minor } = gridStep(v.scale);
-    const lines = (step: number, color: string) => {
+    const gx = gridStep(v.sx);
+    const gy = gridStep(v.sy, 60);
+    const lines = (stepX: number, stepY: number, color: string) => {
       g.strokeStyle = color;
       g.lineWidth = 1;
       g.beginPath();
-      for (let x = Math.ceil(xmin / step) * step; x <= xmax; x += step) {
+      for (let x = Math.ceil(xmin / stepX) * stepX; x <= xmax; x += stepX) {
         const px = Math.round(toPx(x, v, s)) + 0.5;
         g.moveTo(px, 0);
         g.lineTo(px, s.height);
       }
-      for (let y = Math.ceil(ymin / step) * step; y <= ymax; y += step) {
+      for (let y = Math.ceil(ymin / stepY) * stepY; y <= ymax; y += stepY) {
         const py = Math.round(toPy(y, v, s)) + 0.5;
         g.moveTo(0, py);
         g.lineTo(s.width, py);
       }
       g.stroke();
     };
-    lines(minor, COLORS.minor);
-    lines(major, COLORS.major);
+    lines(gx.minor, gy.minor, COLORS.minor);
+    lines(gx.major, gy.major, COLORS.major);
 
-    // Axes, or the screen edge when an axis is out of view
+    // Axes, when they are in view
     const ax = Math.round(toPx(0, v, s)) + 0.5;
     const ay = Math.round(toPy(0, v, s)) + 0.5;
     g.strokeStyle = COLORS.axis;
@@ -111,26 +125,29 @@
     // Labels along the axes, kept on screen
     g.fillStyle = COLORS.label;
     g.font = '11px system-ui, sans-serif';
-    const labelY = Math.min(Math.max(ay + 4, 4), s.height - 16);
+    const yTicks: { text: string; py: number }[] = [];
+    for (let y = Math.ceil(ymin / gy.major) * gy.major; y <= ymax; y += gy.major) {
+      if (Math.abs(y) < gy.major / 2) continue;
+      const py = toPy(y, v, s);
+      if (py < 8 || py > s.height - 8) continue;
+      yTicks.push({ text: formatTick(y, gy.major), py });
+    }
+    const yWidth = Math.max(0, ...yTicks.map((t) => g.measureText(t.text).width));
+    yLabelWidth = yWidth;
+    const { labelX, labelY } = labelPlaces(v, s, yWidth);
     g.textAlign = 'center';
     g.textBaseline = 'top';
-    for (let x = Math.ceil(xmin / major) * major; x <= xmax; x += major) {
-      if (Math.abs(x) < major / 2) continue;
-      const text = formatTick(x, major);
+    for (let x = Math.ceil(xmin / gx.major) * gx.major; x <= xmax; x += gx.major) {
+      if (Math.abs(x) < gx.major / 2) continue;
+      const text = formatTick(x, gx.major);
       const px = toPx(x, v, s);
       const half = g.measureText(text).width / 2;
       if (px - half < 2 || px + half > s.width - 2) continue;
       g.fillText(text, px, labelY);
     }
-    const labelX = Math.min(Math.max(ax - 5, 30), s.width - 5);
     g.textAlign = 'right';
     g.textBaseline = 'middle';
-    for (let y = Math.ceil(ymin / major) * major; y <= ymax; y += major) {
-      if (Math.abs(y) < major / 2) continue;
-      const py = toPy(y, v, s);
-      if (py < 8 || py > s.height - 8) continue;
-      g.fillText(formatTick(y, major), labelX, py);
-    }
+    for (const t of yTicks) g.fillText(t.text, labelX, t.py);
     if (ax >= 0 && ax <= s.width && ay >= 0 && ay <= s.height) {
       g.textAlign = 'right';
       g.textBaseline = 'top';
@@ -157,7 +174,7 @@
     const to = Math.floor(xmax);
     if (to < from) return;
     const stride = Math.max(1, Math.ceil((to - from) / 2000));
-    const r = v.scale > 12 ? 3.5 : 2.5;
+    const r = v.sx > 12 ? 3.5 : 2.5;
     g.fillStyle = d.color;
     g.beginPath();
     for (let n = from; n <= to; n += stride) {
@@ -269,24 +286,48 @@
 
   // ── interaction ────────────────────────────────────────────────────────────
 
-  const pointers = new Map<number, { x: number; y: number }>();
+  type Point = { x: number; y: number };
+  const pointers = new Map<number, Point>();
   let gesture:
     | { kind: 'pan'; x: number; y: number; view: View; time: number; moved: boolean }
-    | { kind: 'pinch'; distance: number; mid: { x: number; y: number }; view: View }
+    | { kind: 'pinch'; distance: number; mid: Point; view: View }
+    /** Dragging along an axis stretches that axis only. */
+    | { kind: 'axis'; axis: 'x' | 'y'; start: Point; anchor: number; side: number; view: View }
     | undefined;
+  let hoverAxis = $state<'x' | 'y' | undefined>();
 
-  function local(e: PointerEvent | WheelEvent) {
+  function local(e: PointerEvent | WheelEvent): Point {
     const r = canvas!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  /** Is the point on the numbers along an axis? */
+  function axisAt(p: Point): 'x' | 'y' | undefined {
+    if (!view) return undefined;
+    const { labelX, labelY } = labelPlaces(view, size, yLabelWidth);
+    if (p.y >= labelY - 8 && p.y <= labelY + 20) return 'x';
+    if (p.x >= labelX - yLabelWidth - 8 && p.x <= labelX + 10) return 'y';
+    return undefined;
   }
 
   function startGesture() {
     const pts = [...pointers.values()];
     if (!view) return;
     if (pts.length === 1) {
-      gesture = { kind: 'pan', x: pts[0]!.x, y: pts[0]!.y, view, time: performance.now(), moved: false };
+      const p = pts[0]!;
+      const axis = axisAt(p);
+      if (axis) {
+        // Stretch around the origin when it is in view, else around the centre
+        const origin = axis === 'x' ? toPx(0, view, size) : toPy(0, view, size);
+        const length = axis === 'x' ? size.width : size.height;
+        const anchor = origin > 20 && origin < length - 20 ? origin : length / 2;
+        const at = axis === 'x' ? p.x : p.y;
+        gesture = { kind: 'axis', axis, start: p, anchor, side: Math.sign(at - anchor) || 1, view };
+      } else {
+        gesture = { kind: 'pan', x: p.x, y: p.y, view, time: performance.now(), moved: false };
+      }
     } else if (pts.length === 2) {
-      const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
+      const [a, b] = pts as [Point, Point];
       gesture = { kind: 'pinch', distance: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, view };
     }
   }
@@ -298,7 +339,10 @@
   }
 
   function onpointermove(e: PointerEvent) {
-    if (!pointers.has(e.pointerId) || !gesture) return;
+    if (!pointers.has(e.pointerId) || !gesture) {
+      if (e.pointerType === 'mouse') hoverAxis = axisAt(local(e));
+      return;
+    }
     pointers.set(e.pointerId, local(e));
     const pts = [...pointers.values()];
     if (gesture.kind === 'pan' && pts.length === 1) {
@@ -306,14 +350,26 @@
       const dy = pts[0]!.y - gesture.y;
       if (Math.hypot(dx, dy) > 5) gesture.moved = true;
       if (!gesture.moved) return;
-      view = { ...gesture.view, cx: gesture.view.cx - dx / gesture.view.scale, cy: gesture.view.cy + dy / gesture.view.scale };
+      view = { ...gesture.view, cx: gesture.view.cx - dx / gesture.view.sx, cy: gesture.view.cy + dy / gesture.view.sy };
+    } else if (gesture.kind === 'axis' && pts.length === 1) {
+      // Dragging away from the anchor stretches the axis, towards it squeezes it
+      const p = pts[0]!;
+      const g = gesture;
+      if (g.axis === 'x') {
+        const f = Math.exp((g.side * (p.x - g.start.x)) / 120);
+        view = zoomAt(g.view, size, f, 1, g.anchor, size.height / 2);
+      } else {
+        const f = Math.exp((g.side * (p.y - g.start.y)) / 120);
+        view = zoomAt(g.view, size, 1, f, size.width / 2, g.anchor);
+      }
     } else if (gesture.kind === 'pinch' && pts.length === 2) {
-      const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
+      const [a, b] = pts as [Point, Point];
       const distance = Math.hypot(a.x - b.x, a.y - b.y);
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       // Zoom around the starting midpoint, then follow the fingers
-      const zoomed = zoomAt(gesture.view, size, distance / gesture.distance, gesture.mid.x, gesture.mid.y);
-      view = { ...zoomed, cx: zoomed.cx - (mid.x - gesture.mid.x) / zoomed.scale, cy: zoomed.cy + (mid.y - gesture.mid.y) / zoomed.scale };
+      const f = distance / gesture.distance;
+      const zoomed = zoomAt(gesture.view, size, f, f, gesture.mid.x, gesture.mid.y);
+      view = { ...zoomed, cx: zoomed.cx - (mid.x - gesture.mid.x) / zoomed.sx, cy: zoomed.cy + (mid.y - gesture.mid.y) / zoomed.sy };
     }
   }
 
@@ -337,22 +393,61 @@
     if (!view) return;
     e.preventDefault();
     const p = local(e);
-    view = zoomAt(view, size, Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+    const f = Math.exp(-e.deltaY * 0.0015);
+    // The wheel over an axis stretches only that axis
+    const axis = axisAt(p);
+    view = zoomAt(view, size, axis === 'y' ? 1 : f, axis === 'x' ? 1 : f, p.x, p.y);
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(() => onviewend?.(), 300);
   }
 
-  function zoom(factor: number) {
-    if (!view) return;
-    view = zoomAt(view, size, factor, size.width / 2, size.height / 2);
+  function change(v: View | undefined) {
+    if (!v) return;
+    view = v;
     onviewend?.();
   }
 
+  const zoom = (factor: number) => view && change(zoomAt(view, size, factor, factor, size.width / 2, size.height / 2));
+
   function home() {
-    view = homeView(size);
     traceX = undefined;
-    onviewend?.();
+    change(homeView(size));
   }
+
+  // ── window panel ───────────────────────────────────────────────────────────
+
+  let windowOpen = $state(false);
+  let fields = $state({ xmin: '', xmax: '', ymin: '', ymax: '' });
+  let editingField = false;
+
+  // Keep the fields in step with the view, except while typing in one
+  $effect(() => {
+    const v = view;
+    const s = size;
+    if (!v || s.width === 0 || editingField) return;
+    const b = bounds(v, s);
+    fields = { xmin: formatBound(b.xmin), xmax: formatBound(b.xmax), ymin: formatBound(b.ymin), ymax: formatBound(b.ymax) };
+  });
+
+  const parse = (t: string) => Number(t.trim().replace(/−/g, '-').replace(',', '.'));
+
+  function applyFields() {
+    editingField = false;
+    const next = viewFromBounds(
+      { xmin: parse(fields.xmin), xmax: parse(fields.xmax), ymin: parse(fields.ymin), ymax: parse(fields.ymax) },
+      size,
+    );
+    if (next) change(next);
+    else if (view) view = { ...view }; // invalid: show the current range again
+  }
+
+  function fieldKey(e: KeyboardEvent) {
+    if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+  }
+
+  const fit = () => view && change(fitY(visibleValues(drawables, view, size), view, size));
+  const square = () => view && change(squareView(view));
+  const centre = () => view && change({ ...view, cx: 0, cy: 0 });
 </script>
 
 <div class="plot" bind:this={box}>
@@ -366,8 +461,33 @@
     {onpointerup}
     onpointercancel={onpointerup}
     {onwheel}
+    class:stretch-x={hoverAxis === 'x'}
+    class:stretch-y={hoverAxis === 'y'}
   ></canvas>
+  {#if windowOpen}
+    <div class="window" role="group" aria-label="view range">
+      {#snippet field(key: keyof typeof fields, label: string)}
+        <input
+          bind:value={fields[key]}
+          aria-label={label}
+          autocomplete="off"
+          spellcheck="false"
+          onfocus={() => (editingField = true)}
+          onblur={applyFields}
+          onkeydown={fieldKey}
+        />
+      {/snippet}
+      <div class="range"><span>x</span>{@render field('xmin', 'x from')}<span>to</span>{@render field('xmax', 'x to')}</div>
+      <div class="range"><span>y</span>{@render field('ymin', 'y from')}<span>to</span>{@render field('ymax', 'y to')}</div>
+      <div class="actions">
+        <button onclick={fit} aria-label="fit y to the graphs">Fit y</button>
+        <button onclick={square} aria-label="same scale on both axes">1:1</button>
+        <button onclick={centre} aria-label="centre on 0, 0">(0,0)</button>
+      </div>
+    </div>
+  {/if}
   <div class="tools">
+    <button aria-label="view range" aria-expanded={windowOpen} class:on={windowOpen} onclick={() => (windowOpen = !windowOpen)}>⤢</button>
     <button aria-label="zoom in" onclick={() => zoom(1.5)}>+</button>
     <button aria-label="zoom out" onclick={() => zoom(1 / 1.5)}>−</button>
     <button aria-label="reset view" onclick={home}>⌂</button>
@@ -405,6 +525,70 @@
     font-size: 18px;
   }
   .tools button:active {
+    background: var(--key-active);
+  }
+  .tools button.on {
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  canvas.stretch-x {
+    cursor: ew-resize;
+  }
+  canvas.stretch-y {
+    cursor: ns-resize;
+  }
+
+  .window {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    right: 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 12px;
+    background: rgba(14, 16, 20, 0.92);
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .range {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .range span:first-child {
+    width: 10px;
+    color: var(--text);
+  }
+  .range input {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 7px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  .range input:focus {
+    border-color: var(--accent);
+  }
+  .actions {
+    display: flex;
+    gap: 6px;
+  }
+  .actions button {
+    flex: 1;
+    padding: 6px 4px;
+    border-radius: 8px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .actions button:active {
     background: var(--key-active);
   }
 </style>

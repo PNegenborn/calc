@@ -1,21 +1,58 @@
 import { describe, expect, it } from 'vitest';
-import { bounds, formatTick, formatValue, fromPx, gridStep, homeView, sampleCurve, toPx, zoomAt } from '../src/ui/plotmath';
+import {
+  bounds, fitY, formatBound, formatTick, formatValue, fromPx, fromPy, gridStep, homeView, sampleCurve, squareView, toPx, upgradeView,
+  viewFromBounds, visibleValues, zoomAt,
+} from '../src/ui/plotmath';
 
 const size = { width: 400, height: 300 };
 
 describe('plot math', () => {
   it('maps between graph units and pixels', () => {
     const v = homeView(size);
-    expect(v.scale).toBe(20);
+    expect(v).toEqual({ cx: 0, cy: 0, sx: 20, sy: 20 });
     expect(toPx(0, v, size)).toBe(200);
     expect(fromPx(400, v, size)).toBe(10);
     expect(bounds(v, size)).toEqual({ xmin: -10, xmax: 10, ymin: -7.5, ymax: 7.5 });
   });
 
   it('zooms around the pointer', () => {
-    const v = zoomAt(homeView(size), size, 2, 300, 150);
-    expect(v.scale).toBe(40);
+    const v = zoomAt(homeView(size), size, 2, 2, 300, 150);
+    expect([v.sx, v.sy]).toEqual([40, 40]);
     expect(fromPx(300, v, size)).toBeCloseTo(5, 12); // the point under the pointer stays put
+  });
+
+  it('stretches one axis at a time and squares it again', () => {
+    const v = zoomAt(homeView(size), size, 1, 4, 200, 100);
+    expect([v.sx, v.sy]).toEqual([20, 80]);
+    expect(fromPy(100, v, size)).toBeCloseTo(2.5, 12);
+    expect(squareView(v).sy).toBe(20);
+  });
+
+  it('turns a typed range into a view and back', () => {
+    const v = viewFromBounds({ xmin: 0, xmax: 100, ymin: -1, ymax: 5 }, size)!;
+    const b = bounds(v, size);
+    expect([b.xmin, b.xmax, b.ymin, b.ymax].map((n) => +n.toFixed(9))).toEqual([0, 100, -1, 5]);
+    expect(viewFromBounds({ xmin: 3, xmax: 1, ymin: 0, ymax: 1 }, size)).toBeUndefined();
+    expect(formatBound(-7.499999999)).toBe('-7.5');
+  });
+
+  it('reads views stored by the older version', () => {
+    expect(upgradeView({ cx: 1, cy: 2, scale: 30 })).toEqual({ cx: 1, cy: 2, sx: 30, sy: 30 });
+    expect(upgradeView({ cx: 1 })).toBeUndefined();
+  });
+
+  it('fits the y axis to what is visible', () => {
+    const home = homeView(size);
+    const far = fitY(visibleValues([{ kind: 'curve', id: 1, color: '', f: () => 564859072963 }], home, size), home, size)!;
+    expect(bounds(far, size).ymin).toBeLessThan(564859072963);
+    expect(bounds(far, size).ymax).toBeGreaterThan(564859072963);
+    const exp = fitY(visibleValues([{ kind: 'curve', id: 1, color: '', f: Math.exp }], home, size), home, size)!;
+    expect(bounds(exp, size).ymax).toBeGreaterThan(Math.exp(10));
+    // tan: the spikes near the asymptotes are left out
+    const tan = fitY(visibleValues([{ kind: 'curve', id: 1, color: '', f: Math.tan }], home, size), home, size)!;
+    expect(bounds(tan, size).ymax).toBeLessThan(100);
+    expect(far.sx).toBe(home.sx); // x stays the same
+    expect(fitY([], home, size)).toBeUndefined();
   });
 
   it('chooses grid steps of 1, 2 or 5', () => {

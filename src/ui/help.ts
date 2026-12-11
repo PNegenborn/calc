@@ -164,6 +164,8 @@ export const SECTIONS: Section[] = [
       { rows: [
         ['drag', 'move the view'],
         ['pinch, wheel, + −', 'zoom'],
+        ['drag the numbers', 'along an axis: stretch or squeeze only that axis (the wheel over the numbers does the same)'],
+        ['⤢', 'type the visible range, and: **Fit y** fits the y axis to the graphs, **1:1** gives both axes the same scale, **(0,0)** centres on the origin'],
         ['⌂', 'back to −10 … 10'],
         ['tap', 'show the values at that x; tap again to hide'],
         ['RAD', 'angle mode of the graph'],

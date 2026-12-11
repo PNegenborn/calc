@@ -1,5 +1,5 @@
 import type { FloatFn } from '../core/float';
-import type { View } from './graph';
+import type { Drawable, View } from './graph';
 
 /** Screen size in CSS pixels. */
 export interface Size {
@@ -7,33 +7,107 @@ export interface Size {
   height: number;
 }
 
-export const DEFAULT_VIEW: View = { cx: 0, cy: 0, scale: 0 };
+const MIN_SCALE = 1e-12;
+const MAX_SCALE = 1e12;
+const clampScale = (k: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
 
-/** Default view: x from −10 to 10 across the width. */
+/** Default view: x from −10 to 10 across the width, the same scale for y. */
 export function homeView(size: Size): View {
-  return { cx: 0, cy: 0, scale: size.width / 20 };
+  const k = size.width / 20;
+  return { cx: 0, cy: 0, sx: k, sy: k };
 }
 
-export const toPx = (x: number, v: View, s: Size): number => (x - v.cx) * v.scale + s.width / 2;
-export const toPy = (y: number, v: View, s: Size): number => s.height / 2 - (y - v.cy) * v.scale;
-export const fromPx = (px: number, v: View, s: Size): number => (px - s.width / 2) / v.scale + v.cx;
-export const fromPy = (py: number, v: View, s: Size): number => (s.height / 2 - py) / v.scale + v.cy;
+/** A view stored by an older version had one `scale` for both axes. */
+export function upgradeView(v: unknown): View | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, number>;
+  const sx = o.sx ?? o.scale;
+  const sy = o.sy ?? o.scale;
+  if (![o.cx, o.cy, sx, sy].every((n) => typeof n === 'number' && Number.isFinite(n)) || !(sx! > 0) || !(sy! > 0)) return undefined;
+  return { cx: o.cx!, cy: o.cy!, sx: sx!, sy: sy! };
+}
+
+export const toPx = (x: number, v: View, s: Size): number => (x - v.cx) * v.sx + s.width / 2;
+export const toPy = (y: number, v: View, s: Size): number => s.height / 2 - (y - v.cy) * v.sy;
+export const fromPx = (px: number, v: View, s: Size): number => (px - s.width / 2) / v.sx + v.cx;
+export const fromPy = (py: number, v: View, s: Size): number => (s.height / 2 - py) / v.sy + v.cy;
 
 /** Visible range in graph units. */
 export function bounds(v: View, s: Size) {
   return { xmin: fromPx(0, v, s), xmax: fromPx(s.width, v, s), ymin: fromPy(s.height, v, s), ymax: fromPy(0, v, s) };
 }
 
-/** Zoom by a factor while keeping the point under (px, py) in place. */
-export function zoomAt(v: View, s: Size, factor: number, px: number, py: number): View {
-  const scale = Math.min(1e12, Math.max(1e-9, v.scale * factor));
+/** The view that shows exactly this range; undefined when the range is not valid. */
+export function viewFromBounds(b: { xmin: number; xmax: number; ymin: number; ymax: number }, s: Size): View | undefined {
+  const { xmin, xmax, ymin, ymax } = b;
+  if (![xmin, xmax, ymin, ymax].every(Number.isFinite) || !(xmax > xmin) || !(ymax > ymin)) return undefined;
+  return { cx: (xmin + xmax) / 2, cy: (ymin + ymax) / 2, sx: clampScale(s.width / (xmax - xmin)), sy: clampScale(s.height / (ymax - ymin)) };
+}
+
+/** Zoom by a factor per axis while keeping the point under (px, py) in place. */
+export function zoomAt(v: View, s: Size, fx: number, fy: number, px: number, py: number): View {
+  const sx = clampScale(v.sx * fx);
+  const sy = clampScale(v.sy * fy);
   const x = fromPx(px, v, s);
   const y = fromPy(py, v, s);
-  return {
-    scale,
-    cx: x - (px - s.width / 2) / scale,
-    cy: y + (py - s.height / 2) / scale,
-  };
+  return { sx, sy, cx: x - (px - s.width / 2) / sx, cy: y + (py - s.height / 2) / sy };
+}
+
+/** Make both axes use the same scale (the x scale), keeping the centre. */
+export function squareView(v: View): View {
+  return { ...v, sy: v.sx };
+}
+
+/**
+ * Fit the y axis to values seen in the visible x range. Spikes near
+ * asymptotes (like tan) are left out when they would squash everything else.
+ * Undefined when there is nothing to fit.
+ */
+export function fitY(values: number[], v: View, s: Size): View | undefined {
+  const ys = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!ys.length) return undefined;
+  let lo = ys[0]!;
+  let hi = ys.at(-1)!;
+  if (ys.length >= 20) {
+    const q = (p: number) => ys[Math.min(ys.length - 1, Math.floor(p * (ys.length - 1)))]!;
+    const qlo = q(0.03);
+    const qhi = q(0.97);
+    if (hi - lo > 20 * Math.max(qhi - qlo, 1e-300)) {
+      lo = qlo;
+      hi = qhi;
+    }
+  }
+  if (hi - lo < 1e-12 * Math.max(1, Math.abs(hi))) {
+    // A flat line: put it in the middle with some room
+    const room = Math.max(Math.abs(hi) * 0.1, 1);
+    lo -= room;
+    hi += room;
+  } else {
+    const pad = (hi - lo) * 0.08;
+    lo -= pad;
+    hi += pad;
+  }
+  const sy = clampScale(s.height / (hi - lo));
+  return { ...v, cy: (lo + hi) / 2, sy };
+}
+
+/** The y values of everything drawn, in the visible x range (for Fit y). */
+export function visibleValues(items: readonly Drawable[], v: View, s: Size): number[] {
+  const { xmin, xmax } = bounds(v, s);
+  const out: number[] = [];
+  for (const d of items) {
+    if (d.kind === 'curve' || d.kind === 'cobweb') {
+      const f = d.kind === 'curve' ? d.f : d.map;
+      for (let px = 0; px <= s.width; px += 2) out.push(f(fromPx(px, v, s)));
+      if (d.kind === 'cobweb') out.push(...d.terms);
+    } else {
+      const from = Math.max(d.start, Math.ceil(xmin));
+      const to = Math.floor(xmax);
+      const stride = Math.max(1, Math.ceil((to - from) / 2000));
+      for (let n = from; n <= to; n += stride) out.push(d.f(n));
+    }
+  }
+  return out;
 }
 
 /** Grid spacing in graph units: 1, 2 or 5 × 10^k, about `pixels` apart on screen. */
@@ -44,6 +118,12 @@ export function gridStep(scale: number, pixels = 80): { major: number; minor: nu
   const k = m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10;
   const major = k * p;
   return { major, minor: major / (k === 2 ? 4 : 5) };
+}
+
+/** A number for the window fields: short, but exact enough to type back. */
+export function formatBound(x: number): string {
+  if (x === 0 || Math.abs(x) < 1e-12) return '0';
+  return String(Number(x.toPrecision(5)));
 }
 
 /** Tick label: short and without floating-point noise (0.30000000000000004 → 0.3). */

@@ -24,8 +24,9 @@ export interface View {
   /** Centre of the screen in graph units. */
   cx: number;
   cy: number;
-  /** Pixels per unit (the same for both axes). */
-  scale: number;
+  /** Pixels per unit, horizontally and vertically. */
+  sx: number;
+  sy: number;
 }
 
 export interface GraphState {
