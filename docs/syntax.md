@@ -1,83 +1,84 @@
-# Syntax-specificatie
+# Syntax specification
 
-Dit document legt vast hoe invoer eruitziet. De tokenizer en parser (`src/core`)
-volgen dit document; de tests in `tests/` zijn de uitvoerbare versie ervan.
+This document defines what input looks like in the scientific mode. The tokenizer
+and parser (`src/core`) follow this document; the tests in `tests/` are its
+executable version.
 
-Alles in dit document wordt geparsed én uitgerekend, behalve wat met ⏳ gemarkeerd is
-(geparsed, uitrekenen volgt in een latere fase) en plotten (§7, volgt).
+Everything in this document is parsed and evaluated, except what is marked ⏳
+(parsed, evaluation comes in a later phase) and plotting (§7, coming).
 
-De rekenkern staat in `src/core`: tokenizer → parser → evaluator (`Engine`).
+The engine lives in `src/core`: tokenizer → parser → evaluator (`Engine`).
 
-## 1. Getallen
+## 1. Numbers
 
-| Invoer | Betekenis |
+| Input | Meaning |
 |---|---|
-| `42` `3.14` `.5` `1.` | decimale getallen (intern decimaal, geen floats) |
-| `1.5e-3` `2E10` | wetenschappelijke notatie |
-| `0x1F` `0b101` `0o17` | hex / binair / octaal, alleen gehele getallen (de programmeursmodus volgt in fase 3) |
+| `42` `3.14` `.5` `1.` | decimal numbers (decimal internally, not floats) |
+| `1.5e-3` `2E10` | scientific notation |
+| `0x1F` `0b101` `0o17` | hex / binary / octal, integers only (bit operations live in the Programmer mode) |
 
-- Het decimaalteken is altijd een **punt**. (Een komma als weergave komt later als instelling.)
-- `e` direct na een getal is een exponent als er een cijfer volgt (eventueel met `+`/`-`):
-  `2e3` = 2000. Anders is het de constante: `2e` = 2·e, `2e-x` = 2·e − x.
-- Twee getallen direct na elkaar zijn een fout: `2 3` (bedoeld als 23 of 2·3?).
-- `1.2.3` is een fout.
+- The decimal separator is always a **dot**. (A comma as display option may come later as a setting.)
+- `e` right after a number is an exponent when a digit follows (optionally with `+`/`-`):
+  `2e3` = 2000. Otherwise it is the constant: `2e` = 2·e, `2e-x` = 2·e − x.
+- Two numbers in a row are an error: `2 3` (meant as 23 or 2·3?).
+- `1.2.3` is an error.
 
-## 2. Constanten
+## 2. Constants
 
-`pi` `π` · `e` · `phi` `φ` · `inf` `∞` · `ans` (laatste resultaat) · `i` ⏳ (fase 2)
+`pi` `π` · `e` · `phi` `φ` · `inf` `∞` · `ans` (previous result) · `i` ⏳ (phase 2)
 
-## 3. Operatoren
+## 3. Operators
 
-Van laag naar hoog:
+From low to high:
 
-| Prio | Operator | Opmerking |
+| Prio | Operator | Note |
 |---|---|---|
-| 1 | `=` `:=` | alleen bovenaan een regel: definitie (zie §5) |
-| 2 | `==` `!=` `<` `<=` `>` `>=` | niet te rijgen: `a < b < c` is een fout |
-| 3 | `+` `-` | links-associatief |
-| 4 | `*` `/` `mod` | links-associatief |
-| 5 | impliciete vermenigvuldiging | `2x`, `3(x+1)`, `(a)(b)`, `2sin(x)`, `x y` |
+| 1 | `=` `:=` | only at the top of a line: definition (see §5) |
+| 2 | `==` `!=` `<` `<=` `>` `>=` | cannot be chained: `a < b < c` is an error |
+| 3 | `+` `-` | left-associative |
+| 4 | `*` `/` `mod` | left-associative |
+| 5 | implicit multiplication | `2x`, `3(x+1)`, `(a)(b)`, `2sin(x)`, `x y` |
 | 6 | prefix `-` `+` `√` | `-2^2` = −4 · `√2x` = √2·x |
-| 7 | `^` | rechts-associatief: `2^3^2` = 2^9 · `2^-3` mag |
+| 7 | `^` | right-associative: `2^3^2` = 2^9 · `2^-3` is allowed |
 | 8 | postfix `!` `%` `°` `²` `³` | `5!` · `20%` = 0.2 · `30°` · `x²` |
 
-- **Impliciete vermenigvuldiging gaat vóór `/`**: `1/2x` = 1/(2x).
-- Rechts van een impliciete vermenigvuldiging mag geen getal staan: `(1+2)3` en `x 2`
-  zijn fouten (schrijf `*`).
-- `!` op een niet-geheel getal gebruikt de gammafunctie: `0.5!` = √π/2.
-- `!=` wordt altijd als "ongelijk" gelezen: `5!=3` is 5 ≠ 3, niet 5! = 3.
+- **Implicit multiplication binds tighter than `/`**: `1/2x` = 1/(2x).
+- A number cannot follow an implicit multiplication: `(1+2)3` and `x 2`
+  are errors (write `*`).
+- `!` on a non-integer uses the gamma function: `0.5!` = √π/2.
+- `!=` is always read as "not equal": `5!=3` is 5 ≠ 3, not 5! = 3.
 
-Unicode-varianten (handig voor de toetsen en voor plakken):
+Unicode variants (handy for the keys and for pasting):
 `×` `·` `∗` → `*` · `÷` → `/` · `−` → `-` · `≤` `≥` `≠` → `<=` `>=` `!=`
 
-## 4. Namen
+## 4. Names
 
-- Een ASCII-naam is een letter of `_`, gevolgd door letters, cijfers of `_`:
-  `x`, `x2`, `rate_1`, `xy` (= één naam, níét x·y).
-- Een niet-ASCII-letter (Grieks e.d.) is altijd een naam van één teken:
+- An ASCII name is a letter or `_`, followed by letters, digits or `_`:
+  `x`, `x2`, `rate_1`, `xy` (= one name, *not* x·y).
+- A non-ASCII letter (Greek etc.) is always a one-character name:
   `πr²` = π·r², `2πr` = 2·π·r, `αβ` = α·β.
-- `naam(...)` is **altijd een functieaanroep**, ook met een spatie ertussen.
-  Is `a` een variabele, dan geeft `a(2)` een fout met de hint "bedoel je a*(2)?".
-- Gereserveerde woorden: `mod`, `plot`, `cobweb`. Ingebouwde functies en
-  constanten kun je niet herdefiniëren.
+- `name(...)` is **always a function call**, even with a space in between.
+  If `a` is a variable, `a(2)` gives an error with the hint "did you mean a*(…)?".
+- Reserved words: `mod`, `plot`, `cobweb`. Built-in functions and
+  constants cannot be redefined.
 
-## 5. Definities
+## 5. Definitions
 
 ```
-k = 2.5                  // variabele: slaat de WAARDE op (eager)
-y := 2*k                 // variabele: slaat de FORMULE op (live, beweegt mee met k)
-f(x) = k*x^2 + 1         // functie
-g(x, y) = sqrt(x^2+y^2)  // meerdere parameters
+k = 2.5                  // variable: stores the VALUE (eager)
+y := 2*k                 // variable: stores the FORMULA (live, follows k)
+f(x) = k*x^2 + 1         // function
+g(x, y) = sqrt(x^2+y^2)  // several parameters
 ```
 
-- Functies zijn altijd live (**late binding**): `k` wordt pas bij aanroep opgezocht.
-  Bij een functie maakt `=` of `:=` dus geen verschil.
-- Links van `=` mag alleen een naam of `naam(parameters)` staan.
+- Functions are always live (**late binding**): `k` is looked up when the function is called.
+  For a function, `=` and `:=` therefore mean the same.
+- Left of `=` there can only be a name or `name(parameters)`.
 
-## 6. Recursieve reeksen
+## 6. Recursive sequences
 
-Basisgevallen zijn definities met een vast geheel getal als argument; het algemene
-geval gebruikt een parameter, eventueel verschoven:
+Base cases are definitions with a fixed integer as argument; the general case
+uses a parameter, optionally shifted:
 
 ```
 a(0) = 1
@@ -88,86 +89,85 @@ fib(1) = 1
 fib(n) = fib(n-1) + fib(n-2)
 
 x(0) = 0.2
-x(n+1) = r*x(n)*(1-x(n))     // vooruit-notatie: gelijk aan x(n) = r*x(n-1)*(1-x(n-1))
+x(n+1) = r*x(n)*(1-x(n))     // forward notation: same as x(n) = r*x(n-1)*(1-x(n-1))
 ```
 
-Een parameter is dus één van: `naam`, `naam+k` / `naam-k` (k geheel getal),
-of een geheel getal (eventueel negatief). Alternatief op één regel:
+So a parameter is one of: `name`, `name+k` / `name-k` (k an integer),
+or an integer (possibly negative). Alternative on one line:
 
 ```
 fac(n) = if(n <= 1, 1, n*fac(n-1))
 ```
 
-Evaluatie:
-- Een functie met minstens één basisgeval is een **reeks**. Het domein is de gehele
-  getallen vanaf het kleinste basisgeval: `a(-1)` en `a(1.5)` geven een fout.
-- Het meest specifieke geval wint: `a(0)` gaat vóór `a(n)`. Een geval opnieuw
-  definiëren vervangt alleen dat geval.
-- Termen worden onthouden (memoization). Bij elke wijziging van een definitie of de
-  hoekmodus wordt alles opnieuw berekend.
-- Reeksen met één parameter worden van onderaf opgebouwd, dus `s(20000)` werkt zonder
-  diepe recursie. Grens: 100 000 termen per keer.
-- Andere recursie (zoals `fac` met `if`) heeft een dieptelimiet van 1000, met een hint
-  om basisgevallen te gebruiken.
+Evaluation:
+- A function with at least one base case is a **sequence**. Its domain is the
+  integers from the smallest base case up: `a(-1)` and `a(1.5)` give an error.
+- The most specific case wins: `a(0)` comes before `a(n)`. Redefining a case
+  replaces only that case.
+- Terms are remembered (memoization). Any change to a definition or to the
+  angle mode recomputes everything.
+- Sequences with one parameter are built bottom-up, so `s(20000)` works without
+  deep recursion. Limit: 100,000 terms at a time.
+- Other recursion (like `fac` with `if`) has a depth limit of 1000, with a hint
+  to use base cases.
 
-Sommen en producten: `sum(k, 1, 100, 1/k^2)` · `prod(k, 1, 10, k)`
+Sums and products: `sum(k, 1, 100, 1/k^2)` · `prod(k, 1, 10, k)`
 
-## 7. Plotten
+## 7. Plotting
 
 ```
-plot f                       // functie, standaardbereik x ∈ [-10, 10]
-plot sin(x), x^2, -5..5      // meerdere grafieken, eigen bereik
-plot a, 0..50                // reeks als punten
-plot x, 0..100, cobweb       // iteratie als cobweb-diagram
+plot f                       // function, default range x ∈ [-10, 10]
+plot sin(x), x^2, -5..5      // several graphs, own range
+plot a, 0..50                // sequence as points
+plot x, 0..100, cobweb       // iteration as a cobweb diagram
 ```
 
-`plot` aan het begin van een regel is een opdracht. Daarna volgt een lijst,
-gescheiden door komma's, van: uitdrukkingen, hooguit één bereik `van..tot`, en
-opties (`cobweb`).
+`plot` at the start of a line is a command. It is followed by a comma-separated
+list of: expressions, at most one range `from..to`, and options (`cobweb`).
 
-## 8. Historie (notebook)
+## 8. History (notebook)
 
-- De historie is een lijst cellen. Pas je een cel aan, dan worden alle cellen die
-  ervan afhangen opnieuw berekend (zoals in een spreadsheet).
-- `ans` = resultaat van de vorige cel, `#7` = resultaat van cel 7.
-- `//` begint commentaar tot het einde van de regel. Een regel met alleen
-  commentaar is een lege cel (handig als kopje).
+- The history is a list of cells. Change a cell and every cell that depends on
+  it is recalculated (as in a spreadsheet).
+- `ans` = result of the previous cell, `#7` = result of cell 7.
+- `//` starts a comment until the end of the line. A line with only a comment
+  is an empty cell (handy as a heading).
 
-## 9. Rekenen
+## 9. Calculation
 
-**Precisie.** Intern 40 significante cijfers (decimal.js), dus `0.1 + 0.2` = `0.3`.
-De weergave toont 15 cijfers; gehele getallen tot 21 cijfers worden volledig getoond
-(`20!`, `2^64`). Daarbuiten wetenschappelijke notatie: `1.26765060022823e30`.
+**Precision.** 40 significant digits internally (decimal.js), so `0.1 + 0.2` = `0.3`.
+The display shows 15 digits; integers up to 21 digits are shown in full
+(`20!`, `2^64`). Beyond that, scientific notation: `1.26765060022823e30`.
 
-**Hoeken.** Standaard graden (DEG), verder RAD en GRAD. In DEG en GRAD zijn
-kwartslagen exact: `sin(180)` = 0, `tan(90)` geeft een fout. Inverse functies geven
-een hoek in de huidige modus. `x°` zet graden om naar de huidige modus.
+**Angles.** Degrees (DEG) by default, also RAD and GRAD. In DEG and GRAD
+quarter turns are exact: `sin(180)` = 0, `tan(90)` gives an error. Inverse functions
+return an angle in the current mode. `x°` converts degrees to the current mode.
 
-**Vergelijkingen** geven 1 (waar) of 0 (onwaar). `==` negeert verschillen in de
-laatste 6 interne cijfers, zodat `1/3*3 == 1` en `sin(30) == 0.5` waar zijn.
-`if(c, a, b)` rekent alleen de gekozen tak uit.
+**Comparisons** give 1 (true) or 0 (false). `==` ignores differences in the
+last 6 internal digits, so `1/3*3 == 1` and `sin(30) == 0.5` are true.
+`if(c, a, b)` only evaluates the chosen branch.
 
-**Overig.** `a mod b` heeft het teken van b (`-7 mod 3` = 2). `x%` = x/100.
-`x!` is exact voor gehele x ≤ 1000, daarboven en voor gebroken x via de gammafunctie.
+**Other.** `a mod b` has the sign of b (`-7 mod 3` = 2). `x%` = x/100.
+`x!` is exact for integers x ≤ 1000; above that and for fractional x it uses the gamma function.
 
-**Functies**
+**Functions**
 
-| Groep | Functies |
+| Group | Functions |
 |---|---|
-| Wortels, machten | `sqrt` `√` `cbrt` `root(x, n)` `exp` |
-| Logaritmen | `ln` `log(x)` (grondtal 10) `log(x, b)` `log10` `log2` |
-| Goniometrie | `sin` `cos` `tan` `asin` `acos` `atan` `atan2(y, x)` |
-| Hyperbolisch | `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` |
-| Afronden | `abs` `sign` `floor` `ceil` `trunc` `frac` `round(x)` `round(x, n)` |
-| Meerdere argumenten | `min` `max` `gcd` `lcm` |
-| Combinatoriek | `nCr` `nPr` `fact` `gamma` |
-| Speciaal | `if` `sum` `prod` `rand()` |
+| Roots, powers | `sqrt` `√` `cbrt` `root(x, n)` `exp` |
+| Logarithms | `ln` `log(x)` (base 10) `log(x, b)` `log10` `log2` |
+| Trigonometry | `sin` `cos` `tan` `asin` `acos` `atan` `atan2(y, x)` |
+| Hyperbolic | `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` |
+| Rounding | `abs` `sign` `floor` `ceil` `trunc` `frac` `round(x)` `round(x, n)` |
+| Several arguments | `min` `max` `gcd` `lcm` |
+| Combinatorics | `nCr` `nPr` `fact` `gamma` |
+| Special | `if` `sum` `prod` `rand()` |
 
-**Namen.** Ingebouwde namen (functies, constanten, `ans`, `i`) en gereserveerde woorden
-kun je niet definiëren. Een naam is óf een variabele óf een functie, niet allebei.
-Formules (`:=`) die van zichzelf afhangen geven een fout ("kringverwijzing").
+**Names.** Built-in names (functions, constants, `ans`, `i`) and reserved words
+cannot be defined. A name is either a variable or a function, not both.
+Formulas (`:=`) that depend on themselves give an error ("circular reference").
 
-## 10. Gereserveerd voor latere fases ⏳
+## 10. Reserved for later phases ⏳
 
-- Matrices en vectoren: `[1, 2; 3, 4]` (rijen gescheiden door `;`, alle rijen even lang)
-- Lijsten: `{1, 2, 3}`
+- Matrices and vectors: `[1, 2; 3, 4]` (rows separated by `;`, all rows the same length)
+- Lists: `{1, 2, 3}`

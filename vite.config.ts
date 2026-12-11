@@ -36,7 +36,7 @@ function serviceWorker(): Plugin {
         .replace('__CACHE__', `calc-${version}`)
         .replace('__FILES__', JSON.stringify(['./', ...files]));
       writeFileSync(join(outDir, 'sw.js'), sw);
-      config.logger.info(`sw.js: ${files.length} bestanden, cache calc-${version}`);
+      config.logger.info(`sw.js: ${files.length} files, cache calc-${version}`);
     },
   };
 }
