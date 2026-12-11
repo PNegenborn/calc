@@ -19,6 +19,12 @@ describe('graph lines', () => {
     expect(f!.kind === 'curve' && f.f(2)).toBe(5);
   });
 
+  it('shows the value of a formula without x, which may be far out of view', () => {
+    const g = graph('1+2*3^4!', 'x^2');
+    expect(g.views[0]).toMatchObject({ kind: 'curve', note: 'y = 564859072963' });
+    expect(g.views[1]!.note).toBeUndefined();
+  });
+
   it('turns k = … into a slider that the curves use', () => {
     const g = graph('k = 2', 'k x');
     expect(g.views[0]).toMatchObject({ kind: 'slider', slider: { name: 'k', value: 2, min: -10, max: 10 } });

@@ -195,7 +195,9 @@ export class Graph {
         if (p.kind === 'expr') {
           const f = compiler.compile(p.expr, ['x']);
           this.draw(entry, { kind: 'curve', id: entry.id, color: entry.color, f });
-          return { ...base, kind: 'curve' };
+          // Without x it is a horizontal line, maybe far out of view: show the value too
+          const note = usesX(p.expr) ? undefined : `y = ${show(engine.evaluate(p.expr))}`;
+          return { ...base, kind: 'curve', note };
         }
         if (p.kind === 'function') {
           const fn = engine.funcs.get(p.name);
@@ -269,6 +271,27 @@ export class Graph {
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+
+/** Does the expression use x (so it is not just a number)? */
+function usesX(e: Expr): boolean {
+  switch (e.type) {
+    case 'name':
+      return e.name === 'x';
+    case 'prefix':
+    case 'postfix':
+      return usesX(e.arg);
+    case 'binary':
+      return usesX(e.left) || usesX(e.right);
+    case 'call':
+      return e.args.some(usesX);
+    case 'matrix':
+      return e.rows.some((r) => r.some(usesX));
+    case 'list':
+      return e.items.some(usesX);
+    default:
+      return false;
+  }
+}
 
 /** The first index of a sequence, or undefined for an ordinary function. */
 function sequenceStart(f: UserFunction): number | undefined {
