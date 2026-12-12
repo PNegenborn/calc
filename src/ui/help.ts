@@ -258,7 +258,7 @@ export const HELP: Record<Mode, ModeHelp> = {
         summary: 'Tap the line for the phone keyboard; on a PC just type.',
         details: [
           { p: 'On a phone or tablet, tap the line (or ⌨ below it) to type with the phone keyboard. The calculator keys make room while it is open; Enter calculates and the keyboard stays open. Close the keyboard, or tap ⌨ again, to get the keys back. With the keys, ◀ ▶ move the cursor without opening the keyboard.' },
-          { p: 'On a PC, type freely: `*` becomes `×`. Enter calculates, Esc clears the line (or stops editing), the arrows, Home and End move the cursor, and you can paste.' },
+          { p: 'On a PC, type freely (`*` for times and `/` for divide work too). Enter calculates, Esc clears the line (or stops editing), the arrows, Home and End move the cursor, and you can paste.' },
         ],
       },
       {

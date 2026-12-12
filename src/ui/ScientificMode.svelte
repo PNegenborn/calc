@@ -84,9 +84,8 @@
   /** Text typed on the phone keyboard (or a PC keyboard while the field has focus). */
   function oninput() {
     if (!native) return;
-    const value = native.value.replace(/\*/g, '×').replace(/-/g, '−').replace(/\n/g, '');
-    const at = native.selectionStart ?? value.length;
-    ed.set(value, at);
+    const value = native.value.replace(/\n/g, '');
+    ed.set(value, native.selectionStart ?? value.length);
     second = false;
     syncEditor();
   }
@@ -236,11 +235,11 @@
   // "/" stays as typed: "//" starts a comment
   const TYPED: Record<string, string> = { '*': '×', '-': '−' };
 
-  const FIELD_KEYS = new Set(['Enter', 'Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+  const FIELD_KEYS = new Set(['Enter', 'Escape']);
 
   function onkeydown(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // In the hidden field the browser types and deletes; we only take these keys
+    // In the text field the browser types, deletes and moves the cursor; we only take these keys
     if (e.target === native && !FIELD_KEYS.has(e.key)) return;
     if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) return;
     let handled = true;
@@ -260,7 +259,13 @@
     if (handled) e.preventDefault();
   }
 
+  /** The cursor moved inside the text field (a tap, the arrows, a selection handle). */
+  function onselectionchange() {
+    if (native && document.activeElement === native) ed.set(native.value, native.selectionStart ?? native.value.length);
+  }
+
   function onpaste(e: ClipboardEvent) {
+    if (e.target === native) return; // the field pastes itself; oninput follows
     const pasted = e.clipboardData?.getData('text');
     if (!pasted) return;
     e.preventDefault();
@@ -269,6 +274,7 @@
 </script>
 
 <svelte:window {onkeydown} {onpaste} {onresize} />
+<svelte:document {onselectionchange} />
 
 <div class="sci">
   <section class="notebook" bind:this={list} aria-label="notebook">
@@ -319,6 +325,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
       class="line"
+      class:hidden={keyboardOpen}
       bind:this={line}
       onpointerdown={(e) => keyboardOpen && e.preventDefault()}
       onclick={placeCursor}
@@ -329,18 +336,26 @@
     >
       {#if text === ''}<span class="placeholder">formula…</span>{/if}<span class="before">{before}</span><span class="caret" aria-hidden="true"></span><span class="after">{after}</span>
     </div>
+    <!-- The phone keyboard types in this field. Hidden while the calculator keys are used. -->
     <input
       class="native"
+      class:open={keyboardOpen}
       bind:this={native}
       {oninput}
       onfocus={() => (keyboardOpen = true)}
-      onblur={() => (keyboardOpen = false)}
+      onblur={() => {
+        if (native) ed.set(native.value, native.selectionStart ?? native.value.length);
+        keyboardOpen = false;
+        syncEditor();
+      }}
+      placeholder="formula…"
       enterkeyhint="go"
       autocomplete="off"
       autocapitalize="off"
       spellcheck="false"
-      tabindex="-1"
-      aria-hidden="true"
+      tabindex={keyboardOpen ? 0 : -1}
+      aria-hidden={!keyboardOpen}
+      aria-label="input"
     />
     <div class="status">
       <button
@@ -575,6 +590,29 @@
     padding: 0;
     font-size: 16px; /* smaller text makes iOS zoom in */
     pointer-events: none;
+  }
+  /* Typing with the phone keyboard: a normal visible text field, as in the graph mode */
+  .native.open {
+    position: static;
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 1.5em;
+    opacity: 1;
+    pointer-events: auto;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: clamp(20px, 6vw, 24px);
+    line-height: 1.4;
+    outline: none;
+    caret-color: var(--accent);
+  }
+  .native.open::placeholder {
+    color: var(--text-faint);
+  }
+  .line.hidden {
+    display: none;
   }
   .preview {
     color: var(--text-dim);

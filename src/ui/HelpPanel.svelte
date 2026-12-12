@@ -141,6 +141,10 @@
       {/each}
     </ul>
 
+    <footer class="about">
+      <p>© 2026 Peter Negenborn</p>
+      <p>info: <a href="mailto:peter@peternegenborn.nl">peter@peternegenborn.nl</a></p>
+    </footer>
   </div>
 </div>
 
@@ -366,5 +370,16 @@
   .none {
     font-size: 13px;
     color: var(--text-faint);
+  }
+  .about {
+    margin: 20px 4px 0;
+    font-size: 13px;
+    color: var(--text-faint);
+  }
+  .about p {
+    margin: 2px 0;
+  }
+  .about a {
+    color: var(--text-dim);
   }
 </style>
