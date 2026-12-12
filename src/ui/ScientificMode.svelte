@@ -31,6 +31,9 @@
   let editingId = $state<number | undefined>();
   let confirmClear = $state(false);
   let list: HTMLElement | undefined = $state();
+  /** Hidden text field that brings up the phone's own keyboard. */
+  let native: HTMLInputElement | undefined = $state();
+  let keyboardOpen = $state(false);
   let line: HTMLElement | undefined = $state();
 
   const keys = $derived(scientificKeys(second, angle));
@@ -54,6 +57,38 @@
     cursor = ed.cursor;
     error = undefined;
     preview = nb.preview(ed.text);
+    mirror();
+  }
+
+  /** Keep the hidden field equal to the line, so the phone keyboard edits the same text. */
+  function mirror() {
+    if (!native) return;
+    if (native.value !== ed.text) native.value = ed.text;
+    if (document.activeElement === native && (native.selectionStart !== ed.cursor || native.selectionEnd !== ed.cursor)) {
+      native.setSelectionRange(ed.cursor, ed.cursor);
+    }
+  }
+
+  function openKeyboard() {
+    if (!native) return;
+    native.value = ed.text;
+    native.focus();
+    native.setSelectionRange(ed.cursor, ed.cursor);
+  }
+
+  function toggleKeyboard() {
+    if (keyboardOpen) native?.blur();
+    else openKeyboard();
+  }
+
+  /** Text typed on the phone keyboard (or a PC keyboard while the field has focus). */
+  function oninput() {
+    if (!native) return;
+    const value = native.value.replace(/\*/g, '×').replace(/-/g, '−').replace(/\n/g, '');
+    const at = native.selectionStart ?? value.length;
+    ed.set(value, at);
+    second = false;
+    syncEditor();
   }
 
   // An example from the help: put it in the input line, ready to edit or run
@@ -162,6 +197,7 @@
     else if (part?.classList.contains('after')) ed.set(ed.text, ed.cursor + pos.offset);
     else ed.end();
     syncEditor();
+    if (keyboardOpen) openKeyboard();
   }
 
   function caretAt(x: number, y: number): { node: Node; offset: number } | undefined {
@@ -177,8 +213,12 @@
   // "/" stays as typed: "//" starts a comment
   const TYPED: Record<string, string> = { '*': '×', '-': '−' };
 
+  const FIELD_KEYS = new Set(['Enter', 'Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+
   function onkeydown(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // In the hidden field the browser types and deletes; we only take these keys
+    if (e.target === native && !FIELD_KEYS.has(e.key)) return;
     if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) return;
     let handled = true;
     switch (e.key) {
@@ -254,10 +294,45 @@
       </div>
     {/if}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="line" bind:this={line} onclick={placeCursor} role="textbox" tabindex="-1" aria-label="input" aria-multiline="false">
+    <div
+      class="line"
+      bind:this={line}
+      onpointerdown={(e) => keyboardOpen && e.preventDefault()}
+      onclick={placeCursor}
+      role="textbox"
+      tabindex="-1"
+      aria-label="input"
+      aria-multiline="false"
+    >
       {#if text === ''}<span class="placeholder">formula…</span>{/if}<span class="before">{before}</span><span class="caret" aria-hidden="true"></span><span class="after">{after}</span>
     </div>
+    <input
+      class="native"
+      bind:this={native}
+      {oninput}
+      onfocus={() => (keyboardOpen = true)}
+      onblur={() => (keyboardOpen = false)}
+      enterkeyhint="go"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      tabindex="-1"
+      aria-hidden="true"
+    />
     <div class="status">
+      <button
+        class="keyboard"
+        class:on={keyboardOpen}
+        aria-label={keyboardOpen ? 'close the phone keyboard' : 'type with the phone keyboard'}
+        aria-pressed={keyboardOpen}
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={toggleKeyboard}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M6 13.5h1M17 13.5h0.5M8.5 14h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </button>
       {#if error}
         <span class="error" role="alert">{error.message}{#if error.hint}<span class="hint"> · {error.hint}</span>{/if}</span>
       {:else if preview}
@@ -266,9 +341,11 @@
     </div>
   </section>
 
-  <section class="keys">
-    <Keypad {keys} columns={5} compact onpress={press} />
-  </section>
+  {#if !keyboardOpen}
+    <section class="keys">
+      <Keypad {keys} columns={5} compact onpress={press} />
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -387,6 +464,7 @@
 
   /* ── editor ── */
   .editor {
+    position: relative;
     background: var(--surface);
     border-radius: 16px;
     padding: 8px 12px 6px;
@@ -439,9 +517,41 @@
     }
   }
   .status {
+    position: relative;
     min-height: 1.4em;
+    padding-left: 36px;
     text-align: right;
     font-size: 16px;
+  }
+  .keyboard {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 28px;
+    border-radius: 8px;
+    color: var(--text-faint);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .keyboard.on {
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  /* Invisible, but focusable: it only exists to bring up the phone keyboard */
+  .native {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    border: 0;
+    padding: 0;
+    font-size: 16px; /* smaller text makes iOS zoom in */
+    pointer-events: none;
   }
   .preview {
     color: var(--text-dim);
