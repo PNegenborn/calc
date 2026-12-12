@@ -5,7 +5,7 @@
   import Keypad from './Keypad.svelte';
   import { NEXT_ANGLE, type SciKey, scientificKeys } from './keypads';
   import { type CellView, Notebook, type NotebookState, closeParens } from './notebook';
-  import { type Shared, TAB_NAME, consume, copyResult, fromOtherTab, publish } from './shared';
+  import { type Shared, TAB_NAME, consume, copyResult, fromOtherTab, publish, sourceText } from './shared';
 
   const STORAGE_KEY = 'calc.notebook';
 
@@ -148,8 +148,7 @@
 
   function takeOffered() {
     if (!offered) return;
-    // The exact value, written so the parser reads it back: 1e+21 → 1e21, − for minus
-    insert(offered.value.replace('e+', 'e').replace(/^-/, '−'));
+    insert(sourceText(offered.value)); // exact, and readable by the parser
     consume();
     offered = undefined;
   }

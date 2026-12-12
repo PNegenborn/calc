@@ -2,9 +2,11 @@ import type { Expr, Param, Span, Statement } from './ast';
 import { RESERVED } from './ast';
 import { CalcEvalError } from './errors';
 import { type AngleMode, BUILTINS, CONSTANTS, SPECIAL_FORMS, degrees, isBuiltinName } from './functions';
+import * as cx from './complex';
+import { formatValue } from './format';
 import { factorial } from './gamma';
 import { parseStatement } from './parser';
-import { D, type Dec, type Value, isInteger, nearlyEqual, real } from './value';
+import { D, type Dec, type Value, complex, isInteger, isReal, nearlyEqual, parts, real } from './value';
 
 /** Deepest nesting of user function calls before we stop with an error. */
 export const MAX_DEPTH = 1000;
@@ -39,7 +41,17 @@ export type EvalResult =
 type Scope = ReadonlyMap<string, Value>;
 const EMPTY_SCOPE: Scope = new Map();
 
-const real1 = (v: Value): Dec => v.v;
+/** The value as a real number; complex numbers are refused with `what` in the message. */
+function real1(v: Value, what: string, span?: Span): Dec {
+  if (v.kind === 'real') return v.v;
+  throw new CalcEvalError(`${what} does not work with complex numbers`, span);
+}
+
+const toC = (v: Value): cx.C => parts(v);
+const fromC = (z: cx.C): Value => complex(z.re, z.im);
+/** Both real: plain decimals; otherwise complex parts. */
+const bothReal = (a: Value, b: Value): [Dec, Dec] | undefined =>
+  a.kind === 'real' && b.kind === 'real' ? [a.v, b.v] : undefined;
 
 /**
  * Evaluates statements and keeps the global definitions. The notebook (later step)
@@ -185,24 +197,22 @@ export class Engine {
       }
 
       case 'prefix': {
-        const x = real1(this.eval(e.arg, scope));
-        if (e.op === '-') return real(x.neg());
-        if (e.op === '+') return real(x);
+        const x = this.eval(e.arg, scope);
+        if (e.op === '-') return isReal(x) ? real(x.v.neg()) : fromC(cx.neg(toC(x)));
+        if (e.op === '+') return x;
         return this.callBuiltin('sqrt', [x], e.span);
       }
 
       case 'postfix': {
-        const x = real1(this.eval(e.arg, scope));
-        switch (e.op) {
-          case '!': return real(this.guard(() => factorial(x), e.span));
-          case '%': return real(x.div(100));
-          case '°': return real(degrees(x, this.angle));
-        }
-        break;
+        const v = this.eval(e.arg, scope);
+        if (e.op === '%') return isReal(v) ? real(v.v.div(100)) : fromC(cx.scale(toC(v), new D(0.01)));
+        const x = real1(v, e.op === '!' ? 'x!' : '°', e.span);
+        if (e.op === '!') return real(this.guard(() => factorial(x), e.span));
+        return real(degrees(x, this.angle));
       }
 
       case 'binary':
-        return this.binary(e.op, real1(this.eval(e.left, scope)), real1(this.eval(e.right, scope)), e);
+        return this.binary(e.op, this.eval(e.left, scope), this.eval(e.right, scope), e);
 
       case 'call':
         return this.call(e, scope);
@@ -215,7 +225,29 @@ export class Engine {
     throw new CalcEvalError('Unknown expression');
   }
 
-  private binary(op: string, a: Dec, b: Dec, e: Expr): Value {
+  private binary(op: string, a: Value, b: Value, e: Expr): Value {
+    const r = bothReal(a, b);
+    if (r) return this.realBinary(op, r[0], r[1], e);
+
+    // At least one complex number
+    const [x, y] = [toC(a), toC(b)];
+    switch (op) {
+      case '+': return fromC(cx.add(x, y));
+      case '-': return fromC(cx.sub(x, y));
+      case '*': return fromC(cx.mul(x, y));
+      case '/': return fromC(this.guard(() => cx.div(x, y), e.span));
+      case '^': return fromC(this.guard(() => cx.pow(x, y), e.span));
+      case '==': return bool(nearlyEqual(x.re, y.re) && nearlyEqual(x.im, y.im));
+      case '!=': return bool(!(nearlyEqual(x.re, y.re) && nearlyEqual(x.im, y.im)));
+      case 'mod':
+        throw new CalcEvalError('mod does not work with complex numbers', e.span);
+      case '<': case '<=': case '>': case '>=':
+        throw new CalcEvalError(`Complex numbers cannot be compared with ${op}`, e.span, 'compare abs(z) or re(z) instead');
+    }
+    throw new CalcEvalError(`Unknown operator ${op}`, e.span);
+  }
+
+  private realBinary(op: string, a: Dec, b: Dec, e: Expr): Value {
     switch (op) {
       case '+': return real(a.plus(b));
       case '-': return real(a.minus(b));
@@ -227,7 +259,7 @@ export class Engine {
         if (b.isZero()) throw new CalcEvalError('mod 0 is undefined', e.span);
         // Result has the sign of the divisor, like in mathematics: -7 mod 3 = 2
         return real(a.minus(b.times(a.div(b).floor())));
-      case '^': return real(this.power(a, b, e.span));
+      case '^': return this.power(a, b, e.span);
       case '==': return bool(nearlyEqual(a, b));
       case '!=': return bool(!nearlyEqual(a, b));
       case '<': return bool(a.lt(b) && !nearlyEqual(a, b));
@@ -238,15 +270,11 @@ export class Engine {
     throw new CalcEvalError(`Unknown operator ${op}`, e.span);
   }
 
-  private power(a: Dec, b: Dec, span: Span): Dec {
+  private power(a: Dec, b: Dec, span: Span): Value {
     if (a.isZero() && b.isNeg()) throw new CalcEvalError('0 to a negative power is undefined', span);
-    if (a.isNeg() && !isInteger(b)) {
-      throw new CalcEvalError(
-        'Negative base with a fractional exponent', span,
-        'use root(x, n) for odd roots; complex numbers come in phase 2',
-      );
-    }
-    return a.pow(b);
+    // (−8)^(1/3) has no real answer: the principal complex one (use root(−8, 3) for −2)
+    if (a.isNeg() && !isInteger(b)) return fromC(this.guard(() => cx.pow(cx.c(a), cx.c(b)), span));
+    return real(a.pow(b));
   }
 
   private lookup(name: string, span: Span, scope: Scope): Value {
@@ -273,7 +301,7 @@ export class Engine {
       if (!this.ans) throw new CalcEvalError('There is no previous result yet (ans)', span);
       return this.ans;
     }
-    if (name === 'i') throw new CalcEvalError('Complex numbers come in phase 2', span);
+    if (name === 'i') return complex(new D(0), new D(1));
     if (this.funcs.has(name) || name in BUILTINS || SPECIAL_FORMS.has(name)) {
       throw new CalcEvalError(`'${name}' is a function`, span, `use ${name}(x)`);
     }
@@ -292,11 +320,11 @@ export class Engine {
       if (args.length !== user.arity) {
         throw new CalcEvalError(`${name} expects ${user.arity} argument${user.arity === 1 ? '' : 's'}, not ${args.length}`, span);
       }
-      return this.callUser(user, args.map((a) => real1(this.eval(a, scope))), span);
+      return this.callUser(user, args.map((a) => this.eval(a, scope)), span);
     }
 
     if (name in BUILTINS) {
-      return this.callBuiltin(name, args.map((a) => real1(this.eval(a, scope))), span);
+      return this.callBuiltin(name, args.map((a) => this.eval(a, scope)), span);
     }
 
     if (scope.has(name) || this.vars.has(name) || name in CONSTANTS) {
@@ -305,15 +333,32 @@ export class Engine {
     throw new CalcEvalError(`Unknown function '${name}'`, span);
   }
 
-  private callBuiltin(name: string, args: Dec[], span: Span): Value {
+  private callBuiltin(name: string, args: Value[], span: Span): Value {
     const b = BUILTINS[name]!;
     if (args.length < b.min || args.length > b.max) {
       const expected = b.min === b.max ? `${b.min}` : b.max === Infinity ? `at least ${b.min}` : `${b.min} to ${b.max}`;
       throw new CalcEvalError(`${name} expects ${expected} argument${b.min === 1 && b.max === 1 ? '' : 's'}, not ${args.length}`, span);
     }
-    const r = this.guard(() => b.fn(args, this.angle), span);
-    if (r.isNaN()) throw new CalcEvalError(`${name}: result is undefined`, span);
-    return real(r);
+    const reals = args.every(isReal) ? args.map((a) => (a as Extract<Value, { kind: 'real' }>).v) : undefined;
+    // Real numbers with a real answer: the real functions, exactly as always
+    if (reals && !cx.COMPLEX_ANSWER[name]?.(reals)) {
+      const r = this.guard(() => b.fn(reals, this.angle), span);
+      if (r.isNaN()) throw new CalcEvalError(`${name}: result is undefined`, span);
+      return real(r);
+    }
+    // A complex number, or a real one whose answer is complex (√(−4), asin(2))
+    const fn = cx.COMPLEX_FNS[name];
+    if (!fn) throw new CalcEvalError(`${name} does not work with complex numbers`, span);
+    if (cx.ANGLE_FNS.has(name) && this.angle !== 'rad') {
+      throw new CalcEvalError(
+        reals ? `${name} of this number is a complex number, which needs RAD mode` : `${name} of a complex number needs RAD mode`,
+        span, `tap ${this.angle.toUpperCase()} to switch to RAD`,
+      );
+    }
+    const z = fromC(this.guard(() => fn(args.map(toC), this.angle), span));
+    const { re, im } = parts(z);
+    if (re.isNaN() || im.isNaN()) throw new CalcEvalError(`${name}: result is undefined`, span);
+    return z;
   }
 
   /** Attach the span to errors thrown by math helpers, which do not know where they are. */
@@ -326,15 +371,15 @@ export class Engine {
     }
   }
 
-  private callUser(f: UserFunction, args: Dec[], span: Span): Value {
+  private callUser(f: UserFunction, args: Value[], span: Span): Value {
     const seq = sequenceInfo(f);
     if (!seq) return this.invoke(f, args, span);
 
     // Sequences: check the domain, then use (and fill) the memo table.
     seq.minimum.forEach((min, i) => {
       if (min === undefined) return;
-      const a = args[i]!;
-      if (!isInteger(a) || a.lt(min)) {
+      const v = args[i]!;
+      if (!isReal(v) || !isInteger(v.v) || v.v.lt(min)) {
         const p = f.arity === 1 ? 'n' : `argument ${i + 1}`;
         throw new CalcEvalError(`${f.name}(${p}) only exists for integer ${p} ≥ ${min}`, span);
       }
@@ -345,21 +390,21 @@ export class Engine {
       memo = { version: this.version, values: new Map() };
       this.memo.set(f.name, memo);
     }
-    const key = args.map((a) => a.toString()).join(',');
+    const key = args.map((a) => formatValue(a, { digits: 40 })).join(',');
     const hit = memo.values.get(key);
     if (hit) return hit;
 
     // One-parameter sequences: compute the terms bottom-up first, so a(5000) does
     // not need 5000 nested calls.
     if (f.arity === 1 && seq.minimum[0] !== undefined) {
-      const n = args[0]!.toNumber();
+      const n = (args[0] as Extract<Value, { kind: 'real' }>).v.toNumber();
       const start = Math.max(seq.minimum[0], (memo.filled ?? seq.minimum[0] - 1) + 1);
       if (n - start > MAX_TERMS) {
         throw new CalcEvalError(`${f.name}(${n}) needs more than ${MAX_TERMS} terms`, span);
       }
       for (let k = start; k < n; k++) {
         const kKey = String(k);
-        if (!memo.values.has(kKey)) memo.values.set(kKey, this.invoke(f, [new D(k)], span));
+        if (!memo.values.has(kKey)) memo.values.set(kKey, this.invoke(f, [real(k)], span));
         memo.filled = k;
       }
     }
@@ -370,10 +415,10 @@ export class Engine {
   }
 
   /** Pick the matching case, bind the parameters and evaluate the body. */
-  private invoke(f: UserFunction, args: Dec[], span: Span): Value {
+  private invoke(f: UserFunction, args: Value[], span: Span): Value {
     const match = matchCase(f, args);
     if (!match) {
-      throw new CalcEvalError(`No definition of ${f.name} matches ${f.name}(${args.map((a) => a.toString()).join(', ')})`, span);
+      throw new CalcEvalError(`No definition of ${f.name} matches ${f.name}(${args.map((a) => formatValue(a)).join(', ')})`, span);
     }
     if (this.depth >= MAX_DEPTH) {
       throw new CalcEvalError('Recursion too deep', span, 'use base cases, such as a(0) = 1, so it is computed as a sequence');
@@ -393,8 +438,8 @@ export class Engine {
 
     if (name === 'if') {
       if (args.length !== 3) throw new CalcEvalError('if expects 3 arguments: if(condition, then, else)', span);
-      const cond = real1(this.eval(args[0]!, scope));
-      return this.eval(cond.isZero() ? args[2]! : args[1]!, scope);
+      const { re, im } = parts(this.eval(args[0]!, scope));
+      return this.eval(re.isZero() && im.isZero() ? args[2]! : args[1]!, scope);
     }
 
     // sum(k, from, to, expr) / prod(k, from, to, expr)
@@ -403,22 +448,22 @@ export class Engine {
     }
     const [v, fromE, toE, body] = args as [Expr, Expr, Expr, Expr];
     if (v.type !== 'name') throw new CalcEvalError(`The first argument of ${name} must be a name`, v.span);
-    const from = real1(this.eval(fromE, scope));
-    const to = real1(this.eval(toE, scope));
+    const from = real1(this.eval(fromE, scope), `A bound of ${name}`, fromE.span);
+    const to = real1(this.eval(toE, scope), `A bound of ${name}`, toE.span);
     if (!isInteger(from) || !isInteger(to)) {
       throw new CalcEvalError(`The bounds of ${name} must be integers`, span);
     }
     if (to.minus(from).gt(MAX_TERMS)) {
       throw new CalcEvalError(`${name} over more than ${MAX_TERMS} terms`, span);
     }
-    let acc = new D(name === 'sum' ? 0 : 1);
+    let acc: cx.C = cx.c(name === 'sum' ? 0 : 1);
     const inner = new Map(scope);
     for (let k = from.toNumber(); k <= to.toNumber(); k++) {
       inner.set(v.name, real(k));
-      const term = real1(this.eval(body, inner));
-      acc = name === 'sum' ? acc.plus(term) : acc.times(term);
+      const term = toC(this.eval(body, inner));
+      acc = name === 'sum' ? cx.add(acc, term) : cx.mul(acc, term);
     }
-    return real(acc);
+    return fromC(acc);
   }
 }
 
@@ -449,7 +494,7 @@ function sequenceInfo(f: UserFunction): { minimum: (number | undefined)[] } | un
 }
 
 /** Cases with more literal parameters are more specific and are tried first. */
-function matchCase(f: UserFunction, args: Dec[]): { body: Expr; scope: Scope } | undefined {
+function matchCase(f: UserFunction, args: Value[]): { body: Expr; scope: Scope } | undefined {
   const cases = [...f.cases.values()].sort(
     (a, b) => literalCount(b.params) - literalCount(a.params),
   );
@@ -457,8 +502,8 @@ function matchCase(f: UserFunction, args: Dec[]): { body: Expr; scope: Scope } |
     const scope = new Map<string, Value>();
     const ok = c.params.every((p, i) => {
       const a = args[i]!;
-      if (p.kind === 'literal') return a.eq(p.value);
-      scope.set(p.name, real(a.minus(p.offset)));
+      if (p.kind === 'literal') return isReal(a) && a.v.eq(p.value);
+      scope.set(p.name, p.offset === 0 ? a : isReal(a) ? real(a.v.minus(p.offset)) : fromC(cx.sub(toC(a), cx.c(p.offset))));
       return true;
     });
     if (ok) return { body: c.body, scope };

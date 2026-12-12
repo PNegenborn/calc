@@ -76,7 +76,7 @@ function nthRoot(x: Dec, n: Dec): Dec {
   if (n.isZero()) throw new CalcEvalError('The 0th root is undefined');
   if (x.isNeg()) {
     if (isInteger(n) && n.mod(2).abs().eq(1)) return x.neg().pow(new D(1).div(n)).neg();
-    throw new CalcEvalError('Even root of a negative number', undefined, 'complex numbers come in phase 2');
+    throw new CalcEvalError('Even root of a negative number');
   }
   return x.pow(new D(1).div(n));
 }
@@ -95,7 +95,7 @@ const f1 = (fn: (x: Dec, mode: AngleMode) => Dec): Builtin => ({ min: 1, max: 1,
 export const BUILTINS: Record<string, Builtin> = {
   // roots, powers, logarithms
   sqrt: f1((x) => {
-    if (x.isNeg()) throw new CalcEvalError('√ of a negative number', undefined, 'complex numbers come in phase 2');
+    if (x.isNeg()) throw new CalcEvalError('√ of a negative number');
     return x.sqrt();
   }),
   cbrt: f1((x) => x.cbrt()),
@@ -204,6 +204,15 @@ export const BUILTINS: Record<string, Builtin> = {
   fact: f1(factorial),
 
   rand: { min: 0, max: 0, fn: () => D.random(16) },
+
+  // complex numbers (for a real number: re = itself, im = 0)
+  re: f1((x) => x),
+  im: f1(() => new D(0)),
+  conj: f1((x) => x),
+  arg: f1((x, m) => {
+    if (x.isZero()) throw new CalcEvalError('arg(0) is undefined');
+    return x.isNeg() ? fromRadians(PI, m) : new D(0);
+  }),
 };
 
 /** Names evaluated lazily by the evaluator itself: if(c, a, b), sum/prod(k, from, to, expr). */

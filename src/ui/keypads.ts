@@ -113,7 +113,7 @@ const SCI_LAYOUT: Slot[] = [
   dual(t('−', '−', 'minus'), t('≤', '<=', 'less than or equal to'), 'op'),
   dual(t('=', '=', 'define'), t('==', '==', 'is equal to'), 'fn'),
 
-  n('0'), dual(t('.', '.', 'decimal point'), t('.', '.', 'decimal point'), 'num'),
+  n('0'), dual(t('.', '.', 'decimal point'), t('i', 'i', 'imaginary unit i'), 'num'),
   dual(t('×10ˣ', '×10^', 'times ten to the power'), t('×10ˣ', '×10^', 'times ten to the power'), 'num'),
   dual(t('+', '+', 'plus'), t('≥', '>=', 'greater than or equal to'), 'op'),
   cmd('enter', '⏎', 'calculate', 'eq'),

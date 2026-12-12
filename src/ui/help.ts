@@ -82,6 +82,11 @@ export const FUNCTIONS: FunctionDoc[] = [
   { name: 'fact', signature: 'fact(x)', description: 'factorial, the same as `x!`, also for decimals', example: 'fact(0.5)' },
   { name: 'gamma', signature: 'gamma(x)', description: 'gamma function, `gamma(n)` = (n−1)!', example: 'gamma(5)' },
   { name: 'rand', signature: 'rand()', description: 'random number from 0 up to 1', example: 'rand()' },
+  // complex numbers
+  { name: 're', signature: 're(z)', description: 'real part of a complex number', example: 're(3 - 4i)' },
+  { name: 'im', signature: 'im(z)', description: 'imaginary part of a complex number', example: 'im(3 - 4i)' },
+  { name: 'arg', signature: 'arg(z)', description: 'angle of a complex number (in the angle mode)', example: 'arg(1 + i)' },
+  { name: 'conj', signature: 'conj(z)', description: 'complex conjugate: a − bi for a + bi', example: 'conj(3 - 4i)' },
   // special forms
   { name: 'if', signature: 'if(condition, then, else)', description: 'choose a value; only the chosen part is calculated', example: 'if(2 > 1, 10, 20)' },
   { name: 'sum', signature: 'sum(k, from, to, expr)', description: 'add expr for k = from … to', example: 'sum(k, 1, 100, k)' },
@@ -93,6 +98,7 @@ export const CONSTANTS_DOC: FunctionDoc[] = [
   { name: 'e', signature: 'e', description: '2.71828…', example: 'e^2' },
   { name: 'phi', signature: 'φ · phi', description: 'golden ratio 1.61803…', example: 'φ^2 - φ' },
   { name: 'inf', signature: 'inf', description: 'infinity, for comparisons', example: 'inf > 10^100' },
+  { name: 'i', signature: 'i', description: 'the imaginary unit: i² = −1', example: '(2 + 3i)(1 - i)' },
   { name: 'ans', signature: 'ans', description: 'the previous result', example: 'ans * 2' },
 ];
 
@@ -236,6 +242,22 @@ export const HELP: Record<Mode, ModeHelp> = {
         ],
       },
       {
+        title: 'Complex numbers',
+        summary: '`i` is √−1: `(2 + 3i)(1 − i)`, `√(−4)`, `e^(iπ)`.',
+        details: [
+          { p: 'Type `i` for the imaginary unit. Results are shown as `a + bi`; when the imaginary part becomes 0 the result is an ordinary number again.' },
+          { examples: ['(2 + 3i)(1 - i)', '√(-4)', 'e^(iπ)', 'ln(-1)', '(-8)^(1/3)', 'abs(3 + 4i)'], target: 'scientific' },
+          { p: 'A real calculation with no real answer gives the complex one: `√(−4)` is `2i`, `ln(−1)` is `iπ`. `(−8)^(1/3)` gives the principal value `1 + 1.732i`; for the real cube root −2 use `root(−8, 3)`.' },
+          { rows: [
+            ['`re` `im`', 'real and imaginary part'],
+            ['`abs` `arg`', 'length and angle'],
+            ['`conj`', 'complex conjugate'],
+          ] },
+          { p: 'sin, cos, tan and their inverses only take complex numbers in **RAD** mode (asin(2) too, as its answer is complex). Comparing with `<` or `>`, `mod`, `floor` and `x!` do not work with complex numbers; `==` does.' },
+          { p: 'The Graph tab draws real values only: where a formula is complex, there is no point.' },
+        ],
+      },
+      {
         title: 'Writing formulas',
         summary: '`2x`, `3(1+x)` and `π r²` multiply without `×`.',
         details: [
@@ -265,6 +287,7 @@ export const HELP: Record<Mode, ModeHelp> = {
             ['◀ ▶', 'move the cursor (tapping the line opens the phone keyboard)'],
             ['`⌫`, `C`', 'remove a character, clear the line'],
             ['`ans`, `:=`', 'previous result, define a formula'],
+            ['`2nd` `.`', '`i`, the imaginary unit'],
           ] },
         ],
       },

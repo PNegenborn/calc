@@ -19,9 +19,15 @@ export function formatReal(d: Dec, { digits = 15 }: FormatOptions = {}): string 
   return r.toExponential().replace('e+', 'e');
 }
 
+/**
+ * A real as text, or a complex number as "3 − 4i", "−2i", "i", "1 + i".
+ * The text reads back as the same number (4i is 4 times i).
+ */
 export function formatValue(v: Value, options?: FormatOptions): string {
-  switch (v.kind) {
-    case 'real':
-      return formatReal(v.v, options);
-  }
+  if (v.kind === 'real') return formatReal(v.v, options);
+  const shown = formatReal(v.im.abs(), options);
+  const coefficient = shown === '1' ? '' : shown; // 1i is written i
+  const imaginary = `${coefficient}i`;
+  if (v.re.isZero()) return v.im.isNeg() ? `-${imaginary}` : imaginary;
+  return `${formatReal(v.re, options)} ${v.im.isNeg() ? '−' : '+'} ${imaginary}`;
 }

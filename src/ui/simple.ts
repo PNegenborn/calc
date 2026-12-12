@@ -2,7 +2,7 @@ import { CalcEvalError, CalcSyntaxError } from '../core/errors';
 import { Engine } from '../core/evaluator';
 import { formatValue } from '../core/format';
 import { parseExpression } from '../core/parser';
-import { type Value, real } from '../core/value';
+import { type Value, decode, encode } from '../core/value';
 
 export type SimpleKey =
   | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
@@ -59,7 +59,7 @@ export class SimpleCalc {
     if (!state) return;
     for (const e of state.entries) {
       try {
-        const value = real(e.value);
+        const value = decode(e.value);
         this.entries.push({ n: e.n, expression: e.expression, result: show(value), value });
       } catch {
         // a damaged entry is left out
@@ -74,7 +74,7 @@ export class SimpleCalc {
 
   state(): SimpleState {
     return {
-      entries: this.entries.map((e) => ({ n: e.n, expression: e.expression, value: e.value.v.toString() })),
+      entries: this.entries.map((e) => ({ n: e.n, expression: e.expression, value: encode(e.value) })),
       input: this.input,
       finished: this.finished && { expression: this.finished.expression, n: this.finished.entry.n },
     };

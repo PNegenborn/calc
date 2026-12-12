@@ -15,7 +15,7 @@ import type { Expr } from './ast';
 import { CalcEvalError } from './errors';
 import { type Engine, MAX_DEPTH, MAX_TERMS, type UserFunction } from './evaluator';
 import { type AngleMode, BUILTINS, CONSTANTS, SPECIAL_FORMS } from './functions';
-import { D } from './value';
+import { D, toNumber } from './value';
 
 export type FloatFn = (...args: number[]) => number;
 
@@ -153,6 +153,11 @@ function builtins(mode: AngleMode): Record<string, [number, number, (...a: numbe
     gamma: f1(gammaFloat),
     fact: f1((x) => (isInt(x) && x < 0 ? NaN : gammaFloat(x + 1))),
     rand: [0, 0, Math.random],
+    // A graph only has real numbers: these are what they are for a real x
+    re: f1((x) => x),
+    im: f1(() => 0),
+    conj: f1((x) => x),
+    arg: f1((x) => (x < 0 ? Math.PI / k : x > 0 ? 0 : NaN)),
   };
 }
 
@@ -231,7 +236,7 @@ export class FloatCompiler {
       case 'histref': {
         const v = this.engine.cellValue(e.cell);
         if (!v) throw new CalcEvalError(`Cell #${e.cell} has no result`, e.span);
-        const n = v.v.toNumber();
+        const n = toNumber(v);
         return () => n;
       }
       case 'prefix': {
@@ -295,7 +300,7 @@ export class FloatCompiler {
     const c = CONSTANTS[name];
     if (c) return c.toNumber();
     // The engine reports unknown names, functions used as values, cycles, …
-    const v = this.engine.evaluate({ type: 'name', name, span }).v.toNumber();
+    const v = toNumber(this.engine.evaluate({ type: 'name', name, span }));
     this.globals.set(name, v);
     return v;
   }
@@ -390,10 +395,10 @@ export class FloatCompiler {
         if (hit !== undefined) return hit;
         let v: number;
         try {
-          v = this.engine.evaluate({
+          v = toNumber(this.engine.evaluate({
             type: 'call', name: f.name, span: { start: 0, end: 0 },
             args: args.map((a) => ({ type: 'num', value: new D(a).toString(), span: { start: 0, end: 0 } })),
-          }).v.toNumber();
+          }));
         } catch {
           v = NaN;
         }

@@ -3,7 +3,7 @@ import { Engine } from '../src/core/evaluator';
 import { FloatCompiler, gammaFloat, work } from '../src/core/float';
 import { gamma } from '../src/core/gamma';
 import { parseExpression } from '../src/core/parser';
-import { D } from '../src/core/value';
+import { D, real, toNumber } from '../src/core/value';
 import { Graph } from '../src/ui/graph';
 
 function setup(lines: string[] = [], angle: 'deg' | 'rad' = 'rad') {
@@ -27,7 +27,7 @@ describe('float compiler', () => {
       const { engine, compiler } = setup();
       const f = compiler.compile(parseExpression(src), ['x']);
       for (const x of [0.5, 1.25, 2, 3.7]) {
-        const exact = engine.evaluate(parseExpression(src), new Map([['x', { kind: 'real', v: new D(x) }]])).v.toNumber();
+        const exact = toNumber(engine.evaluate(parseExpression(src), new Map([['x', real(x)]])));
         expect(f(x), `${src} at ${x}`).toBeCloseTo(exact, 9);
       }
     }

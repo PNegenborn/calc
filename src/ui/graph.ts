@@ -4,6 +4,7 @@ import type { Engine, UserFunction } from '../core/evaluator';
 import { type FloatFn, FloatCompiler } from '../core/float';
 import type { AngleMode } from '../core/functions';
 import { parseStatement } from '../core/parser';
+import { isReal, toNumber } from '../core/value';
 import { Notebook, type NotebookState, closeParens, show } from './notebook';
 
 export const PALETTE = ['#5b9cff', '#ff7a7a', '#5ed39a', '#ffc34d', '#c38bff', '#4dd4e6', '#ff9f5a', '#e6e6e6'];
@@ -217,10 +218,17 @@ export class Graph {
       const base = { id: entry.id, source: entry.source, color: entry.color, hidden: !!entry.hidden };
       try {
         if (p.kind === 'expr') {
-          const f = compiler.compile(p.expr, ['x']);
-          this.draw(entry, { kind: 'curve', id: entry.id, color: entry.color, f });
-          // Without x it is a horizontal line, maybe far out of view: show the value too
-          const note = usesX(p.expr) ? undefined : `y = ${show(engine.evaluate(p.expr))}`;
+          if (usesX(p.expr)) {
+            const f = compiler.compile(p.expr, ['x']);
+            this.draw(entry, { kind: 'curve', id: entry.id, color: entry.color, f });
+            return { ...base, kind: 'curve' };
+          }
+          // Without x it is a horizontal line, maybe far out of view: show the value too.
+          // The exact engine computes it (also via complex steps, like abs(3 + 4i)).
+          const value = engine.evaluate(p.expr);
+          const y = toNumber(value);
+          this.draw(entry, { kind: 'curve', id: entry.id, color: entry.color, f: () => y });
+          const note = Number.isNaN(y) && !isReal(value) ? `y = ${show(value)}: complex, not on the graph` : `y = ${show(value)}`;
           return { ...base, kind: 'curve', note };
         }
         if (p.kind === 'function') {
@@ -292,7 +300,7 @@ export class Graph {
         if (r.mode === 'formula') {
           return { kind: 'definition' as const, note: r.value ? `${r.name} = ${show(r.value)}` : `${r.name} := …` };
         }
-        const value = r.value!.v.toNumber();
+        const value = toNumber(r.value!);
         if (!Number.isFinite(value)) return { kind: 'definition' as const, note: `${r.name} = ${show(r.value!)}` };
         const [min, max] = entry.min !== undefined && entry.max !== undefined ? [entry.min, entry.max] : defaultRange(value);
         return {

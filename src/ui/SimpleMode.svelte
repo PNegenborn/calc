@@ -1,7 +1,7 @@
 <script lang="ts">
   import Keypad from './Keypad.svelte';
   import { KEYBOARD, SIMPLE_KEYPAD } from './keypads';
-  import { real } from '../core/value';
+  import { decode } from '../core/value';
   import { type Shared, TAB_NAME, consume, copyResult, fromOtherTab, publish } from './shared';
   import { type SimpleKey, type SimpleState, SimpleCalc } from './simple';
 
@@ -56,7 +56,7 @@
 
   function takeOffered() {
     if (!offered) return;
-    calc.take(`from ${TAB_NAME[offered.from]}`, real(offered.value));
+    calc.take(`from ${TAB_NAME[offered.from]}`, decode(offered.value));
     consume();
     offered = undefined;
     update();

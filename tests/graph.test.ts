@@ -192,3 +192,27 @@ describe('bifurcation diagram', () => {
     expect(g.state().entries.find((e) => e.id === id)!.bifurcation).toBe(false);
   });
 });
+
+describe('complex numbers in a graph', () => {
+  it('draws a line without x from the exact value, also through complex steps', () => {
+    const g = new Graph();
+    g.add('abs(3 + 4i)');
+    expect(g.views[0]!.note).toBe('y = 5');
+    const d = g.drawables[0]!;
+    expect(d.kind === 'curve' && d.f(7)).toBe(5);
+  });
+
+  it('says so when the value is complex', () => {
+    const g = new Graph();
+    g.add('2 + i');
+    expect(g.views[0]!.note).toBe('y = 2 + i: complex, not on the graph');
+  });
+
+  it('leaves out the points where a curve is complex', () => {
+    const g = new Graph();
+    g.add('sqrt(x)');
+    const d = g.drawables[0]!;
+    expect(d.kind === 'curve' && d.f(4)).toBe(2);
+    expect(d.kind === 'curve' && Number.isNaN(d.f(-4))).toBe(true);
+  });
+});

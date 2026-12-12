@@ -76,7 +76,7 @@ describe('arithmetic with decimals', () => {
     expect(fails('1/0').message).toMatch(/Division by zero/);
     expect(fails('5 mod 0').message).toMatch(/mod 0/);
     expect(fails('0^-1').message).toMatch(/negative power/);
-    expect(fails('(-8)^(1/3)').hint).toMatch(/root/);
+    expect(calc('(-8)^(1/3)')).toBe('1 + 1.73205080756888i'); // the principal value; root(-8, 3) is -2
     expect(calc('(-2)^3')).toBe('-8');
     expect(fails('(-3)!').message).toMatch(/negative integer/);
   });
@@ -138,8 +138,9 @@ describe('constants and angles', () => {
     expect(calc('sin(90°)')).toBe('1');
   });
 
-  it('refuses i until complex numbers exist', () => {
-    expect(fails('2i').message).toMatch(/phase 2/);
+  it('knows i', () => {
+    expect(calc('2i')).toBe('2i');
+    expect(calc('i^2')).toBe('-1');
   });
 });
 
@@ -153,9 +154,9 @@ describe('functions', () => {
     expect(calc('log(1000)')).toBe('3');
     expect(calc('log(8, 2)')).toBe('3');
     expect(calc('log2(1024)')).toBe('10');
-    expect(fails('sqrt(-1)').hint).toMatch(/phase 2/);
+    expect(calc('sqrt(-1)')).toBe('i');
     expect(fails('ln(0)').message).toMatch(/> 0/);
-    expect(fails('asin(2)').message).toMatch(/-1 and 1/);
+    expect(fails('asin(2)').message).toMatch(/RAD mode/); // complex, and the engine is in DEG
   });
 
   it('evaluates rounding and number theory', () => {

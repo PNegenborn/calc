@@ -3,13 +3,13 @@
  * copying to the clipboard, and short messages ("Copied").
  */
 import { formatValue } from '../core/format';
-import { type Value, real } from '../core/value';
+import { type Value, decode, encode, parts } from '../core/value';
 
 export type Source = 'simple' | 'scientific';
 
 export interface Shared {
   from: Source;
-  /** The exact value, as a decimal string. */
+  /** The exact value (see encode in value.ts). */
   value: string;
   /** How it was shown. */
   result: string;
@@ -20,7 +20,7 @@ const KEY = 'calc.last';
 
 /** Remember a result as the latest one of all tabs. */
 export function publish(from: Source, value: Value): void {
-  const shared: Shared = { from, value: value.v.toString(), result: formatValue(value).replace(/^-/, '−'), at: Date.now() };
+  const shared: Shared = { from, value: encode(value), result: formatValue(value).replace(/^-/, '−'), at: Date.now() };
   try {
     localStorage.setItem(KEY, JSON.stringify(shared));
   } catch {
@@ -33,11 +33,21 @@ export function fromOtherTab(here: Source): Shared | undefined {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Shared | null;
     if (!s || s.from === here || typeof s.value !== 'string') return undefined;
-    real(s.value); // must be a number
+    decode(s.value); // must be a number
     return s;
   } catch {
     return undefined;
   }
+}
+
+/** A shared value written so the calculator reads it back exactly: −0.5, or (3 − 4i). */
+export function sourceText(encoded: string): string {
+  const num = (d: { toString(): string }) => d.toString().replace(/e\+/g, 'e');
+  const { re, im } = parts(decode(encoded));
+  if (im.isZero()) return num(re).replace(/^-/, '−');
+  const imag = `${num(im.abs())}i`;
+  if (re.isZero()) return `${im.isNeg() ? '−' : ''}${imag}`;
+  return `(${num(re).replace(/^-/, '−')} ${im.isNeg() ? '−' : '+'} ${imag})`;
 }
 
 /** Forget a shared result once it has been used (or dismissed). */

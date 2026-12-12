@@ -12,17 +12,51 @@ export const D = Decimal.clone({
 });
 export type Dec = Decimal;
 
-/**
- * A calculator value. Phase 1 only has reals; later phases add
- * `{ kind: 'complex' }`, `{ kind: 'matrix' }`, ... to this union.
- */
-export type Value = { kind: 'real'; v: Decimal };
+/** A real number. */
+export type Real = { kind: 'real'; v: Decimal };
+/** A complex number re + im·i; im is never 0 (that would be a Real). */
+export type Complex = { kind: 'complex'; re: Decimal; im: Decimal };
+/** A calculator value: real, or complex when that is needed (i, √(−1), ln(−2), …). */
+export type Value = Real | Complex;
 
-export const real = (v: Decimal | number | string): Value => ({
+export const real = (v: Decimal | number | string): Real => ({
   kind: 'real',
   // Decimal clones share a prototype, so check the constructor: operations use its precision.
   v: typeof v === 'object' && v.constructor === D ? v : new D(v),
 });
+
+export const isReal = (v: Value): v is Real => v.kind === 'real';
+
+/** The real and imaginary part of any value. */
+export const parts = (v: Value): { re: Decimal; im: Decimal } =>
+  v.kind === 'real' ? { re: v.v, im: new D(0) } : { re: v.re, im: v.im };
+
+/**
+ * A complex number, cleaned up: a part that is rounding noise next to the other
+ * one becomes 0 (e^(iπ) is −1, not −1 + 1e−40i), and no imaginary part means real.
+ */
+export function complex(re: Decimal, im: Decimal): Value {
+  if (re.isFinite() && im.isFinite()) {
+    const limit = SNAP.times(D.max(1, re.abs(), im.abs()));
+    const r = re.abs().lt(limit) ? new D(0) : re;
+    const i = im.abs().lt(limit) ? new D(0) : im;
+    re = r;
+    im = i;
+  }
+  return im.isZero() ? real(re) : { kind: 'complex', re: new D(re), im: new D(im) };
+}
+
+/** A plain number for plotting: complex values are not on the real line (NaN). */
+export const toNumber = (v: Value): number => (v.kind === 'real' ? v.v.toNumber() : NaN);
+
+/** Exact text to keep a value: "0.5", or "3|−4" for 3 − 4i. */
+export const encode = (v: Value): string => (v.kind === 'real' ? v.v.toString() : `${v.re.toString()}|${v.im.toString()}`);
+
+/** The value back from encode(); throws on damaged text. */
+export function decode(text: string): Value {
+  const [re, im] = text.split('|');
+  return im === undefined ? real(re!) : complex(new D(re!), new D(im));
+}
 
 export const ZERO = real(0);
 export const ONE = real(1);

@@ -25,7 +25,7 @@ The engine lives in `src/core`: tokenizer → parser → evaluator (`Engine`).
 
 ## 2. Constants
 
-`pi` `π` · `e` · `phi` `φ` · `inf` `∞` · `ans` (previous result) · `i` ⏳ (phase 2)
+`pi` `π` · `e` · `phi` `φ` · `inf` `∞` · `ans` (previous result) · `i` (imaginary unit, §9)
 
 ## 3. Operators
 
@@ -162,6 +162,28 @@ last 6 internal digits, so `1/3*3 == 1` and `sin(30) == 0.5` are true.
 | Several arguments | `min` `max` `gcd` `lcm` |
 | Combinatorics | `nCr` `nPr` `fact` `gamma` |
 | Special | `if` `sum` `prod` `rand()` |
+| Complex numbers | `re` `im` `abs` `arg` `conj` |
+
+**Complex numbers.** `i` is the imaginary unit; results are shown as `a + bi`
+(`3 − 4i`, `-2i`, `i`) and read back the same way. A result whose imaginary
+part is 0 (after rounding noise is removed) is an ordinary real number again:
+`e^(iπ)` = −1, `i^2` = −1.
+- Real inputs without a real answer give the complex one: `√(−4)` = `2i`,
+  `ln(−1)` = `iπ`, `log(−100)`, `asin(2)`, `acosh(0.5)`, `atanh(2)`, `root(−16, 4)`.
+- `(−8)^(1/3)` is the principal value `1 + 1.732i`; the real odd root stays
+  available as `root(−8, 3)` = −2 (and `cbrt(−8)` = −2).
+- All values follow the principal branch (the one with arg in (−π, π]).
+- Arithmetic, `^`, `==` and `!=`, the roots, logarithms, `exp`, trigonometric and
+  hyperbolic functions and their inverses, `abs` (the length), `sign` (z/|z|),
+  `round` (both parts), `re`, `im`, `arg` (the angle, in the angle mode) and `conj`
+  work with complex numbers.
+- Trigonometric functions only take complex numbers in RAD mode; in DEG/GRAD
+  they give an error that says so (also `asin(2)`, whose answer is complex).
+- `<` `<=` `>` `>=`, `mod`, `x!`, `°`, `floor` and the other rounding and number
+  theory functions give an error with complex numbers.
+- Sequence indices and the bounds of `sum`/`prod` must be real integers; the
+  terms may be complex.
+- Plots are real: where a formula has a complex value there is no point.
 
 **Names.** Built-in names (functions, constants, `ans`, `i`) and reserved words
 cannot be defined. A name is either a variable or a function, not both.
