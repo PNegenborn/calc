@@ -1,6 +1,9 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 import './ui/theme.css';
+import { applyTheme, currentTheme } from './ui/theme';
+
+applyTheme(currentTheme(), false); // before the first paint: no flash of the other theme
 
 mount(App, { target: document.getElementById('app')! });
 

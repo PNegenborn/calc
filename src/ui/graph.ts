@@ -83,7 +83,8 @@ export class Graph {
   private drawList: Drawable[] = [];
 
   constructor(state?: GraphState, private notebook?: NotebookState) {
-    this.entries = state?.entries.map((e) => ({ ...e })) ?? [];
+    // An entry without a colour (damaged or hand-made state) gets its usual one
+    this.entries = state?.entries.map((e) => ({ ...e, color: e.color ?? PALETTE[(e.id - 1) % PALETTE.length]! })) ?? [];
     this.nextId = state?.nextId ?? (this.entries.at(-1)?.id ?? 0) + 1;
     this.angleMode = state?.angle ?? 'rad';
     this.recompute();

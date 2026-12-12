@@ -24,6 +24,19 @@
 
   $effect(() => trackViewport());
 
+  // Short messages from anywhere ("Copied 42")
+  let message = $state<string | undefined>();
+  let messageTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const show = (e: Event) => {
+      message = (e as CustomEvent<string>).detail;
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(() => (message = undefined), 1800);
+    };
+    window.addEventListener('calc-toast', show);
+    return () => window.removeEventListener('calc-toast', show);
+  });
+
   let helpOpen = $state(false);
   /** An example from the help, waiting to be put in the input line of a mode. */
   let incoming = $state<string | undefined>();
@@ -60,11 +73,32 @@
   </div>
 </main>
 
+{#if message}
+  <div class="toast" role="status">{message}</div>
+{/if}
+
 {#if helpOpen}
   <HelpPanel {mode} onclose={() => (helpOpen = false)} ontry={tryExample} />
 {/if}
 
 <style>
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    max-width: calc(100% - 32px);
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font-size: 14px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+    z-index: 30;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .app {
     /* the visible part of the screen, also above a phone keyboard (see viewport.ts) */
     height: var(--app-h, 100dvh);

@@ -1,5 +1,12 @@
 <script lang="ts">
   import { CONSTANTS_DOC, FUNCTIONS, type FunctionDoc, HELP, type Mode, type Target, markup } from './help';
+  import { type Theme, applyTheme, currentTheme } from './theme';
+
+  let theme = $state<Theme>(currentTheme());
+  function switchTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    applyTheme(theme);
+  }
 
   let { mode, onclose, ontry }: {
     /** The mode this help is about. */
@@ -71,6 +78,9 @@
 <div class="help" role="dialog" aria-label="help for {help.title}">
   <header>
     <h2>Help</h2>
+    <button class="theme" onclick={switchTheme} aria-label="switch to the {theme === 'dark' ? 'light' : 'dark'} theme">
+      {theme === 'dark' ? '☀ Light' : '☾ Dark'}
+    </button>
     <button class="close" aria-label="close help" onclick={onclose}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -196,6 +206,15 @@
   .tabs button.active {
     background: var(--surface-raised);
     color: var(--text);
+  }
+  .theme {
+    margin-left: auto;
+    margin-right: 6px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: var(--surface-raised);
+    font-size: 14px;
+    color: var(--text-dim);
   }
   .close {
     width: 40px;

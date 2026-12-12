@@ -2,7 +2,7 @@ import { CalcEvalError, CalcSyntaxError } from '../core/errors';
 import { Engine } from '../core/evaluator';
 import { formatValue } from '../core/format';
 import { parseExpression } from '../core/parser';
-import type { Value } from '../core/value';
+import { type Value, real } from '../core/value';
 
 export type SimpleKey =
   | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
@@ -14,6 +14,14 @@ export interface HistoryEntry {
   expression: string;
   result: string;
   value: Value;
+}
+
+/** What is kept between visits: the history and what was on the display. */
+export interface SimpleState {
+  entries: { n: number; expression: string; value: string }[];
+  input: string;
+  /** The result on the display (after =), by history number. */
+  finished?: { expression: string; n: number };
 }
 
 export interface SimpleView {
@@ -46,8 +54,43 @@ export class SimpleCalc {
   private error: string | undefined;
   private readonly entries: HistoryEntry[] = [];
 
-  constructor(private readonly engine = new Engine()) {
+  constructor(state?: SimpleState, private readonly engine = new Engine()) {
     engine.cellValue = (n) => this.entries.find((e) => e.n === n)?.value;
+    if (!state) return;
+    for (const e of state.entries) {
+      try {
+        const value = real(e.value);
+        this.entries.push({ n: e.n, expression: e.expression, result: show(value), value });
+      } catch {
+        // a damaged entry is left out
+      }
+    }
+    const last = this.entries.at(-1);
+    if (last) this.engine.ans = last.value;
+    const done = state.finished && this.entries.find((e) => e.n === state.finished!.n);
+    if (done) this.finished = { expression: state.finished!.expression, entry: done };
+    else this.input = state.input.replace(/#(\d+)/g, (m, n) => (this.entries.some((e) => e.n === Number(n)) ? m : ''));
+  }
+
+  state(): SimpleState {
+    return {
+      entries: this.entries.map((e) => ({ n: e.n, expression: e.expression, value: e.value.v.toString() })),
+      input: this.input,
+      finished: this.finished && { expression: this.finished.expression, n: this.finished.entry.n },
+    };
+  }
+
+  /** The last result, for other tabs. */
+  get lastResult(): HistoryEntry | undefined {
+    return this.entries.at(-1);
+  }
+
+  /** A result from another tab: it becomes a history entry, ready to calculate with. */
+  take(expression: string, value: Value): void {
+    const entry: HistoryEntry = { n: this.nextCell(), expression, result: show(value), value };
+    this.entries.push(entry);
+    this.engine.ans = value;
+    this.useEntry(entry.n);
   }
 
   get history(): readonly HistoryEntry[] {
@@ -76,6 +119,9 @@ export class SimpleCalc {
 
   clearHistory(): void {
     this.entries.length = 0;
+    // A reference to a removed entry cannot stay on the display
+    if (this.finished) this.finished = undefined;
+    this.input = this.input.replace(/#\d+/g, '');
   }
 
   view(): SimpleView {

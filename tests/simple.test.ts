@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type SimpleKey, SimpleCalc } from '../src/ui/simple';
+import { real } from '../src/core/value';
 
 let calc: SimpleCalc;
 beforeEach(() => {
@@ -180,5 +181,49 @@ describe('simple mode: history', () => {
     keys('2+2=');
     calc.useEntry(1);
     expect(main('7')).toBe('7');
+  });
+});
+
+describe('kept between visits', () => {
+  const keys = (c: SimpleCalc, s: string) => {
+    for (const k of s) c.press(k as SimpleKey);
+  };
+
+  it('restores the history and the result on the display', () => {
+    const a = new SimpleCalc();
+    keys(a, '1÷3=');
+    keys(a, '2×4=');
+    const b = new SimpleCalc(JSON.parse(JSON.stringify(a.state())));
+    expect(b.history.map((e) => e.result)).toEqual(a.history.map((e) => e.result));
+    expect(b.view().main).toBe('8');
+    expect(b.view().final).toBe(true);
+    // continuing works, at full precision: #1 × 3 = 1 exactly
+    b.useEntry(1);
+    keys(b, '×3=');
+    expect(b.view().main).toBe('1');
+  });
+
+  it('restores a sum that was being typed', () => {
+    const a = new SimpleCalc();
+    keys(a, '12+3');
+    const b = new SimpleCalc(a.state());
+    expect(b.view().main).toBe('12 + 3');
+  });
+
+  it('takes a result from another tab', () => {
+    const c = new SimpleCalc();
+    c.take('from Scientific', real('0.1234567890123456789012345678901234567891'));
+    keys(c, '×10=');
+    expect(c.view().main).toBe('1.23456789012346');
+    expect(c.history[0]!.expression).toBe('from Scientific');
+  });
+
+  it('clearing the history also clears a result that refers to it', () => {
+    const c = new SimpleCalc();
+    keys(c, '5+5=');
+    c.clearHistory();
+    expect(c.view().main).toBe('0');
+    keys(c, '2=');
+    expect(c.view().main).toBe('2');
   });
 });

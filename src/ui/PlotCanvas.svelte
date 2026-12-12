@@ -5,7 +5,7 @@
   import {
     type Size, bounds, fitY, formatBound, formatTick, formatValue, fromPx, gridStep, homeView, sampleCurve, squareView, toPx, toPy,
     viewFromBounds, visibleValues, zoomAt,
-    bifurcationColumn,
+    bifurcationColumn, findFeatures,
   } from './plotmath';
 
   let { drawables, view = $bindable(), names, onviewend }: {
@@ -25,14 +25,23 @@
   /** Width of the widest y label, measured while drawing (for grabbing the y axis). */
   let yLabelWidth = 30;
 
+  /** Canvas colours, read from the theme (dark or light) before each picture. */
   const COLORS = {
-    minor: 'rgba(255,255,255,0.035)',
-    major: 'rgba(255,255,255,0.09)',
-    axis: 'rgba(255,255,255,0.4)',
-    label: '#8b93a1',
-    diagonal: 'rgba(255,255,255,0.25)',
-    panel: 'rgba(14,16,20,0.85)',
+    minor: '', major: '', axis: '', label: '', diagonal: '', panel: '', background: '', text: '', warn: '',
   };
+  function readColors(el: Element) {
+    const css = getComputedStyle(el);
+    const v = (name: string) => css.getPropertyValue(name).trim();
+    COLORS.minor = v('--plot-minor');
+    COLORS.major = v('--plot-major');
+    COLORS.axis = v('--plot-axis');
+    COLORS.label = v('--text-dim');
+    COLORS.diagonal = v('--plot-diagonal');
+    COLORS.panel = v('--plot-panel');
+    COLORS.background = v('--surface');
+    COLORS.text = v('--text');
+    COLORS.warn = v('--plot-warn');
+  }
 
   onMount(() => {
     const ro = new ResizeObserver(() => {
@@ -45,12 +54,30 @@
     return () => ro.disconnect();
   });
 
+  /** Mark zeros, maxima, minima and crossings (kept between visits). */
+  let marks = $state(localStorage.getItem('calc.graph.marks') === '1');
+  function toggleMarks() {
+    marks = !marks;
+    try {
+      localStorage.setItem('calc.graph.marks', marks ? '1' : '0');
+    } catch {
+      // not kept, still works
+    }
+  }
+
   /** A finger or the wheel is moving the view: draw quicker, lighter pictures. */
   let moving = $state(false);
   /** Another try at a picture that ran out of time (sequence terms are kept in between). */
   let retry = $state(0);
   let tries = 0;
   let lastInputs: unknown[] = [];
+
+  // New theme colours: draw again
+  $effect(() => {
+    const repaint = () => retry++;
+    window.addEventListener('calc-theme', repaint);
+    return () => window.removeEventListener('calc-theme', repaint);
+  });
 
   // Redraw whenever something visible changes
   $effect(() => {
@@ -59,14 +86,15 @@
     const t = traceX;
     const s = size;
     const m = moving;
+    const k = marks;
     void retry;
     if (!canvas || !v || s.width === 0) return;
-    const inputs = [v, d, t, s, m];
+    const inputs = [v, d, t, s, m, k];
     if (inputs.some((x, i) => x !== lastInputs[i])) tries = 0;
     lastInputs = inputs;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
-      const complete = draw(canvas!, v, s, d, t, m);
+      const complete = draw(canvas!, v, s, d, t, m, k);
       // Unfinished: try again a few times (a long sequence gets further each time)
       if (!complete && !m && tries < 6) {
         tries++;
@@ -86,27 +114,76 @@
   const TIME_MOVING_MS = 80;
 
   /** Draw one picture; false when it ran out of time and is incomplete. */
-  function draw(c: HTMLCanvasElement, v: View, s: Size, items: readonly Drawable[], trace: number | undefined, light: boolean): boolean {
+  function draw(
+    c: HTMLCanvasElement, v: View, s: Size, items: readonly Drawable[], trace: number | undefined, light: boolean, withMarks: boolean,
+  ): boolean {
     const dpr = window.devicePixelRatio || 1;
     if (c.width !== s.width * dpr || c.height !== s.height * dpr) {
       c.width = s.width * dpr;
       c.height = s.height * dpr;
     }
     const g = c.getContext('2d')!;
+    readColors(c);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, s.width, s.height);
     grid(g, v, s);
     work.begin(light ? TIME_MOVING_MS : TIME_MS);
+    // The near-white curve colour would vanish on the light theme
+    items = items.map((d) => (d.color === '#e6e6e6' ? { ...d, color: COLORS.text } : d));
     for (const d of items) {
       if (d.kind === 'curve') curve(g, d.f, d.color, v, s);
       else if (d.kind === 'points') points(g, d, v, s);
       else if (d.kind === 'cobweb') cobweb(g, d, v, s);
       else bifurcation(g, d, v, s, light);
     }
+    if (withMarks && !light) features(g, items, v, s);
     if (trace !== undefined) traceOverlay(g, trace, items, v, s);
     const incomplete = work.end();
     if (incomplete) unfinished(g, s);
     return !incomplete;
+  }
+
+  /** Dots with coordinates on zeros, tops, bottoms and crossings. */
+  function features(g: CanvasRenderingContext2D, items: readonly Drawable[], v: View, s: Size) {
+    const found = findFeatures(items, v, s).map((f) => (f.kind === 'cross' ? { ...f, color: COLORS.text } : f));
+    const labels: { x: number; y: number; w: number }[] = [];
+    g.font = '11px system-ui, sans-serif';
+    g.textBaseline = 'middle';
+    for (const f of found) {
+      const px = toPx(f.x, v, s);
+      const py = toPy(f.y, v, s);
+      g.beginPath();
+      g.arc(px, py, 4.5, 0, Math.PI * 2);
+      if (f.kind === 'root') {
+        g.fillStyle = COLORS.background;
+        g.fill();
+        g.strokeStyle = f.color;
+        g.lineWidth = 2;
+        g.stroke();
+      } else {
+        g.fillStyle = f.color;
+        g.fill();
+        g.strokeStyle = COLORS.background;
+        g.lineWidth = 1.5;
+        g.stroke();
+      }
+      // The coordinates, unless another label is already there
+      const text = f.kind === 'root' ? `x = ${formatValue(f.x)}` : `(${formatValue(f.x)}, ${formatValue(f.y)})`;
+      const w = g.measureText(text).width;
+      const lx = Math.min(Math.max(px - w / 2, 4), s.width - w - 4);
+      // Above the dot (below for a minimum); if that covers another label, the other side
+      const overlaps = (ly: number) => labels.some((l) => Math.abs(l.y - ly) < 15 && lx < l.x + l.w + 8 && l.x < lx + w + 8);
+      const first = f.kind === 'min' ? py + 14 : py - 14;
+      const second = f.kind === 'min' ? py - 14 : py + 14;
+      const ly = !overlaps(first) ? first : !overlaps(second) ? second : undefined;
+      if (ly === undefined) continue; // no room: only the dot
+      labels.push({ x: lx, y: ly, w });
+      g.fillStyle = COLORS.panel;
+      g.fillRect(lx - 3, ly - 7, w + 6, 14);
+      g.fillStyle = COLORS.text;
+      g.textAlign = 'left';
+      g.fillText(text, lx, ly);
+    }
   }
 
   /** A note on a picture that ran out of time. */
@@ -120,7 +197,7 @@
     g.beginPath();
     g.roundRect(8, s.height - 32, w, 24, 8);
     g.fill();
-    g.fillStyle = '#ffc34d';
+    g.fillStyle = COLORS.warn;
     g.fillText(text, 16, s.height - 20);
   }
 
@@ -324,7 +401,7 @@
         g.beginPath();
         g.arc(toPx(at, v, s), toPy(y, v, s), 4.5, 0, Math.PI * 2);
         g.fill();
-        g.strokeStyle = '#0e1014';
+        g.strokeStyle = COLORS.background;
         g.lineWidth = 1.5;
         g.stroke();
       }
@@ -340,14 +417,14 @@
     g.beginPath();
     g.roundRect(8, 8, width, height, 8);
     g.fill();
-    g.fillStyle = '#eef1f6';
+    g.fillStyle = COLORS.text;
     g.fillText(header, 16, 20);
     rows.forEach((r, i) => {
       g.fillStyle = r.color;
       g.beginPath();
       g.arc(20, 38 + i * 18, 4, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = '#eef1f6';
+      g.fillStyle = COLORS.text;
       g.fillText(r.text, 30, 38 + i * 18);
     });
   }
@@ -567,6 +644,13 @@
     </div>
   {/if}
   <div class="tools">
+    <button aria-label="mark zeros, maxima, minima and crossings" aria-pressed={marks} class:on={marks} onclick={toggleMarks}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M3 17c3-9 6-11 9-6s6 3 9-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        <circle cx="8.2" cy="9.2" r="2.2" fill="currentColor" />
+        <circle cx="12" cy="11" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+    </button>
     <button aria-label="view range" aria-expanded={windowOpen} class:on={windowOpen} onclick={() => (windowOpen = !windowOpen)}>⤢</button>
     <button aria-label="zoom in" onclick={() => zoom(1.5)}>+</button>
     <button aria-label="zoom out" onclick={() => zoom(1 / 1.5)}>−</button>
@@ -600,7 +684,7 @@
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: rgba(29, 33, 41, 0.9);
+    background: var(--overlay);
     color: var(--text);
     font-size: 18px;
   }
@@ -628,7 +712,7 @@
     gap: 6px;
     padding: 8px;
     border-radius: 12px;
-    background: rgba(14, 16, 20, 0.92);
+    background: var(--panel);
     font-size: 13px;
     color: var(--text-dim);
   }

@@ -5,6 +5,7 @@
     leadingZeros, popcount, toPattern, trailingZeros,
   } from '../core/integer';
   import BitGrid from './BitGrid.svelte';
+  import { copyResult } from './shared';
   import { type FloatInput, FloatInspector, type FloatKey } from './floatview';
   import Keypad from './Keypad.svelte';
   import { floatKeys, programmerKeys } from './keypads';
@@ -63,6 +64,9 @@
     { base: 10, label: 'DEC' },
     { base: 8, label: 'OCT' },
   ];
+
+  /** Copied values get the prefix the calculator (and most languages) read back. */
+  const PREFIX: Record<number, string> = { 16: '0x', 10: '', 8: '0o', 2: '0b' };
 
   function refresh() {
     fmt = calc.fmt;
@@ -207,7 +211,13 @@
       </div>
       {#each ROWS as row (row.base)}
         {@const t = text(row.base)}
-        <button class="row" class:active={base === row.base} onclick={() => setBase(row.base)} aria-label="{row.label} {t}">
+        <button
+          class="row"
+          class:active={base === row.base}
+          onclick={() => setBase(row.base)}
+          oncontextmenu={(e) => { e.preventDefault(); void copyResult(PREFIX[row.base] + t); }}
+          aria-label="{row.label} {t}"
+        >
           <span class="label">{row.label}</span>
           <span class="value" style:font-size={rowSize(t, base === row.base)}>{t}</span>
         </button>
@@ -233,11 +243,11 @@
   {:else}
     {@const info = fview.info}
     <section class="display" aria-live="polite">
-      <button class="row" class:active={finput === 'dec'} onclick={() => setFloatInput('dec')} aria-label="decimal {fview.decimal}">
+      <button class="row" class:active={finput === 'dec'} onclick={() => setFloatInput('dec')} oncontextmenu={(e) => { e.preventDefault(); void copyResult(fview.decimal); }} aria-label="decimal {fview.decimal}">
         <span class="label">DEC</span>
         <span class="value" style:font-size={rowSize(fview.decimal, finput === 'dec')}>{fview.decimal}</span>
       </button>
-      <button class="row" class:active={finput === 'hex'} onclick={() => setFloatInput('hex')} aria-label="hex {fview.hex}">
+      <button class="row" class:active={finput === 'hex'} onclick={() => setFloatInput('hex')} oncontextmenu={(e) => { e.preventDefault(); void copyResult(`0x${fview.hex}`); }} aria-label="hex {fview.hex}">
         <span class="label">HEX</span>
         <span class="value" style:font-size={rowSize(fview.hex, finput === 'hex')}>{grouped(fview.hex, 16)}</span>
       </button>
@@ -339,12 +349,13 @@
     margin-left: 8px;
     padding: 1px 6px;
     border-radius: 6px;
-    background: rgba(255, 122, 122, 0.15);
+    background: var(--sign-bg);
     color: var(--danger);
     font-size: 12px;
   }
 
   .row {
+    -webkit-touch-callout: none;
     display: flex;
     align-items: baseline;
     gap: 8px;
@@ -405,13 +416,13 @@
     color: var(--text-faint);
   }
   .fields .sign {
-    color: #ff9b9b;
+    color: var(--sign);
   }
   .fields .exponent {
-    color: #ffd27a;
+    color: var(--exponent);
   }
   .fields .mantissa {
-    color: #8fb8ff;
+    color: var(--mantissa);
     word-break: break-all;
   }
 

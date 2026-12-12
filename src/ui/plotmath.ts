@@ -244,3 +244,128 @@ function continuous(f: FloatFn, x0: number, y0: number, x1: number, y1: number):
   }
   return true;
 }
+
+// ── points of interest ───────────────────────────────────────────────────────
+
+export interface Feature {
+  kind: 'root' | 'max' | 'min' | 'cross';
+  x: number;
+  y: number;
+  /** Colour of the curve (white-ish for a crossing of two curves). */
+  color: string;
+}
+
+/** At most this many points are marked; more would only clutter the picture. */
+const MAX_FEATURES = 40;
+
+/** Narrow a sign change of h on [a, b] down to the zero. */
+function bisect(h: FloatFn, a: number, b: number): number {
+  let ha = h(a);
+  for (let k = 0; k < 60; k++) {
+    const m = (a + b) / 2;
+    const hm = h(m);
+    if (hm === 0 || !Number.isFinite(hm)) return m;
+    if (Math.sign(hm) === Math.sign(ha)) {
+      a = m;
+      ha = hm;
+    } else {
+      b = m;
+    }
+  }
+  return (a + b) / 2;
+}
+
+/** The top (sign 1) or bottom (sign −1) of f on [a, b], by golden-section search. */
+function golden(f: FloatFn, a: number, b: number, sign: 1 | -1): number {
+  const g = (Math.sqrt(5) - 1) / 2;
+  let c = b - g * (b - a);
+  let d = a + g * (b - a);
+  let fc = sign * f(c);
+  let fd = sign * f(d);
+  for (let k = 0; k < 60; k++) {
+    if (fc > fd) {
+      b = d;
+      d = c;
+      fd = fc;
+      c = b - g * (b - a);
+      fc = sign * f(c);
+    } else {
+      a = c;
+      c = d;
+      fc = fd;
+      d = a + g * (b - a);
+      fd = sign * f(d);
+    }
+  }
+  return (a + b) / 2;
+}
+
+/**
+ * Zeros, local maxima and minima of the curves in view, and where two curves
+ * cross. Found on a pixel grid and then made exact; jumps such as the asymptotes
+ * of tan(x) are not counted as zeros.
+ */
+export function findFeatures(items: readonly Drawable[], v: View, s: Size): Feature[] {
+  const curves = items.filter((d): d is Extract<Drawable, { kind: 'curve' }> => d.kind === 'curve');
+  const { xmin, xmax, ymin, ymax } = bounds(v, s);
+  const n = Math.max(2, Math.round(s.width / 2));
+  const xs = Array.from({ length: n + 1 }, (_, i) => xmin + ((xmax - xmin) * i) / n);
+  const tolerance = 1 / v.sy; // half a pixel or so: a real zero, not a jump
+  const out: Feature[] = [];
+  const inView = (y: number) => y >= ymin && y <= ymax;
+
+  /** Zeros of h between the grid points; `at` gives the point to mark. */
+  const zeros = (h: FloatFn, hs: number[], mark: (x: number) => Feature | undefined) => {
+    for (let i = 0; i < n && out.length < MAX_FEATURES; i++) {
+      const a = hs[i]!;
+      const b = hs[i + 1]!;
+      if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+      if (a === 0) {
+        const f = mark(xs[i]!);
+        if (f) out.push(f);
+        continue;
+      }
+      if (Math.sign(a) === Math.sign(b) || b === 0) continue;
+      const x = bisect(h, xs[i]!, xs[i + 1]!);
+      if (Math.abs(h(x)) > tolerance) continue; // a jump across 0, not a zero
+      const f = mark(x);
+      if (f) out.push(f);
+    }
+  };
+
+  const samples = curves.map((c) => xs.map((x) => c.f(x)));
+  curves.forEach((c, k) => {
+    const ys = samples[k]!;
+    // Zeros
+    zeros(c.f, ys, (x) => ({ kind: 'root', x, y: 0, color: c.color }));
+    // Maxima and minima: a grid point higher (lower) than both neighbours
+    for (let i = 1; i < n && out.length < MAX_FEATURES; i++) {
+      const [a, b, d] = [ys[i - 1]!, ys[i]!, ys[i + 1]!];
+      if (![a, b, d].every(Number.isFinite)) continue;
+      const sign = b > a && b >= d ? 1 : b < a && b <= d ? -1 : 0;
+      if (!sign) continue;
+      const x = golden(c.f, xs[i - 1]!, xs[i + 1]!, sign);
+      const y = c.f(x);
+      if (!Number.isFinite(y) || !inView(y)) continue;
+      out.push({ kind: sign > 0 ? 'max' : 'min', x, y, color: c.color });
+    }
+  });
+  // Crossings of two curves
+  for (let p = 0; p < curves.length; p++) {
+    for (let q = p + 1; q < curves.length; q++) {
+      const f = curves[p]!.f;
+      const g = curves[q]!.f;
+      const h: FloatFn = (x) => f(x) - g(x);
+      const hs = samples[p]!.map((y, i) => y - samples[q]![i]!);
+      zeros(h, hs, (x) => {
+        const y = f(x);
+        return Number.isFinite(y) && inView(y) ? { kind: 'cross', x, y, color: '#e6e6e6' } : undefined;
+      });
+    }
+  }
+  // Searching leaves dust like 1e−9 where the answer is 0: a millionth of the view is 0
+  const tiny = (z: number, span: number) => (Math.abs(z) < span * 1e-7 ? 0 : z);
+  return out
+    .filter((f) => f.x >= xmin && f.x <= xmax)
+    .map((f) => ({ ...f, x: tiny(f.x, xmax - xmin), y: tiny(f.y, ymax - ymin) }));
+}

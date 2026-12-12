@@ -83,24 +83,24 @@
 
   /* IEEE-754 fields */
   .sign {
-    color: #ff9b9b;
+    color: var(--sign-dim);
   }
   .sign.on {
-    color: #ff7a7a;
-    background: rgba(255, 122, 122, 0.12);
+    color: var(--sign);
+    background: var(--sign-bg);
   }
   .exponent {
-    color: #c9a85a;
+    color: var(--exponent-dim);
   }
   .exponent.on {
-    color: #ffd27a;
-    background: rgba(255, 210, 122, 0.12);
+    color: var(--exponent);
+    background: var(--exponent-bg);
   }
   .mantissa {
-    color: #6f8fc4;
+    color: var(--mantissa-dim);
   }
   .mantissa.on {
-    color: #8fb8ff;
-    background: rgba(143, 184, 255, 0.12);
+    color: var(--mantissa);
+    background: var(--mantissa-bg);
   }
 </style>

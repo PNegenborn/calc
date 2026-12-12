@@ -23,9 +23,75 @@
   --key-eq-text: #ffffff;
   --accent: #8fb8ff;
 
+  /* Floating buttons and panels over the plot */
+  --overlay: rgba(29, 33, 41, 0.9);
+  --panel: rgba(14, 16, 20, 0.92);
+  /* The plot */
+  --plot-minor: rgba(255, 255, 255, 0.035);
+  --plot-major: rgba(255, 255, 255, 0.09);
+  --plot-axis: rgba(255, 255, 255, 0.4);
+  --plot-diagonal: rgba(255, 255, 255, 0.25);
+  --plot-panel: rgba(14, 16, 20, 0.85);
+  --plot-warn: #ffc34d;
+  /* IEEE-754 fields: sign, exponent, mantissa (dim and strong) */
+  --sign-dim: #ff9b9b;
+  --sign: #ff7a7a;
+  --sign-bg: rgba(255, 122, 122, 0.12);
+  --exponent-dim: #c9a85a;
+  --exponent: #ffd27a;
+  --exponent-bg: rgba(255, 210, 122, 0.12);
+  --mantissa-dim: #6f8fc4;
+  --mantissa: #8fb8ff;
+  --mantissa-bg: rgba(143, 184, 255, 0.12);
+
   --radius: 18px;
   --gap: 10px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* The light theme (a choice in the help panel) */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #eef0f4;
+  --surface: #ffffff;
+  --surface-raised: #e6e9ef;
+  --border: #d5d9e1;
+
+  --text: #14171c;
+  --text-dim: #555d6b;
+  --text-faint: #8a919d;
+  --danger: #d23b3b;
+
+  --key: #ffffff;
+  --key-active: #dde1e8;
+  --key-fn: #e4e7ed;
+  --key-fn-text: #3b4250;
+  --key-op: #dce7fb;
+  --key-op-active: #c6d7f7;
+  --key-op-text: #2a5fc9;
+  --key-eq: #3d7bfd;
+  --key-eq-active: #2f68e0;
+  --key-eq-text: #ffffff;
+  --accent: #2a5fc9;
+
+  --overlay: rgba(255, 255, 255, 0.92);
+  --panel: rgba(255, 255, 255, 0.96);
+  --plot-minor: rgba(0, 0, 0, 0.04);
+  --plot-major: rgba(0, 0, 0, 0.1);
+  --plot-axis: rgba(0, 0, 0, 0.45);
+  --plot-diagonal: rgba(0, 0, 0, 0.3);
+  --plot-panel: rgba(255, 255, 255, 0.92);
+  --plot-warn: #a86a00;
+  --sign-dim: #d77a7a;
+  --sign: #c22f2f;
+  --sign-bg: rgba(210, 59, 59, 0.12);
+  --exponent-dim: #b39243;
+  --exponent: #8a6200;
+  --exponent-bg: rgba(200, 150, 30, 0.16);
+  --mantissa-dim: #7d98c9;
+  --mantissa: #2a5fc9;
+  --mantissa-bg: rgba(42, 95, 201, 0.12);
 }
 
 *,

@@ -5,6 +5,7 @@
   import Keypad from './Keypad.svelte';
   import { NEXT_ANGLE, type SciKey, scientificKeys } from './keypads';
   import { type CellView, Notebook, type NotebookState, closeParens } from './notebook';
+  import { type Shared, TAB_NAME, consume, copyResult, fromOtherTab, publish } from './shared';
 
   const STORAGE_KEY = 'calc.notebook';
 
@@ -142,6 +143,23 @@
     syncEditor();
   }
 
+  /** A newer result from the simple tab, offered while the line is empty. */
+  let offered = $state<Shared | undefined>(fromOtherTab('scientific'));
+
+  function takeOffered() {
+    if (!offered) return;
+    // The exact value, written so the parser reads it back: 1e+21 → 1e21, − for minus
+    insert(offered.value.replace('e+', 'e').replace(/^-/, '−'));
+    consume();
+    offered = undefined;
+  }
+
+  /** Long press (or right click) on a result copies it. */
+  function copy(e: Event, text: string) {
+    e.preventDefault();
+    void copyResult(text.replace(/^= /, ''));
+  }
+
   function commit() {
     const source = ed.text.trim();
     if (!source) {
@@ -159,6 +177,11 @@
     } else {
       nb.add(closeParens(source));
       scrollToEnd();
+      // A new result: other tabs can use it
+      if (nb.views.at(-1)?.kind === 'value' && nb.engine.ans) {
+        publish('scientific', nb.engine.ans);
+        offered = undefined;
+      }
     }
     ed.clear();
     saveAndShow();
@@ -305,7 +328,7 @@
               <div class="error">{v.error?.message}{#if v.error?.hint}<span class="hint"> · {v.error.hint}</span>{/if}</div>
             {:else if v.kind === 'value' || (v.kind === 'assigned' && !v.result.endsWith('…'))}
               <!-- Tap a result to use it in the line being typed -->
-              <button class="result" onclick={() => insert(`#${v.id}`)} aria-label="insert #{v.id}: {v.result}">
+              <button class="result" onclick={() => insert(`#${v.id}`)} oncontextmenu={(e) => copy(e, v.result)} aria-label="insert #{v.id}: {v.result}">
                 {v.kind === 'value' ? `= ${v.result}` : v.result}
               </button>
             {:else if v.result && v.kind !== 'empty'}
@@ -383,6 +406,12 @@
           <path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M6 13.5h1M17 13.5h0.5M8.5 14h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </button>
+      {#if offered && text === ''}
+        <span class="offer">
+          <button class="take" onpointerdown={(e) => e.preventDefault()} onclick={takeOffered}>Use {offered.result} <span class="from">from {TAB_NAME[offered.from]}</span></button>
+          <button class="dismiss" aria-label="dismiss" onpointerdown={(e) => e.preventDefault()} onclick={() => { consume(); offered = undefined; }}>×</button>
+        </span>
+      {/if}
       {#if error}
         <span class="error" role="alert">{error.message}{#if error.hint}<span class="hint"> · {error.hint}</span>{/if}</span>
       {:else if preview}
@@ -619,6 +648,27 @@
   }
   .line.hidden {
     display: none;
+  }
+  .offer {
+    display: inline-flex;
+    gap: 4px;
+    vertical-align: middle;
+  }
+  .offer button {
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: var(--surface-raised);
+    font-size: 13px;
+    color: var(--text);
+  }
+  .offer .from {
+    color: var(--text-faint);
+  }
+  .offer .dismiss {
+    color: var(--text-dim);
+  }
+  .result {
+    -webkit-touch-callout: none;
   }
   .preview {
     color: var(--text-dim);

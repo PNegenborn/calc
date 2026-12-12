@@ -141,8 +141,21 @@ export const HELP: Record<Mode, ModeHelp> = {
         title: 'History',
         summary: 'The clock button shows your earlier answers.',
         details: [
-          { p: 'The newest answer is at the top. Tap an answer to continue calculating with it.' },
-          { p: 'The history of this mode is cleared when the app is closed. For calculations you want to keep, use the Scientific mode.' },
+          { p: 'The newest answer is at the top. Tap an answer to continue calculating with it. The history is kept when you close the app; **Clear history** empties it.' },
+        ],
+      },
+      {
+        title: 'Results from other tabs',
+        summary: 'A new result from Scientific shows up here, ready to use.',
+        details: [
+          { p: 'When you calculate something in Scientific, a button **Use … from Scientific** appears above the display. Tap it to continue with that result, at full precision; × hides it. It works the other way round too: a result from here can be used in Scientific.' },
+        ],
+      },
+      {
+        title: 'Copying a result',
+        summary: 'Long press (or right click) on a result to copy it.',
+        details: [
+          { p: 'Long press the big number, or an answer in the history, and it is copied to the clipboard, ready to paste in another app.' },
         ],
       },
       {
@@ -218,6 +231,8 @@ export const HELP: Record<Mode, ModeHelp> = {
         details: [
           { p: '`ans` is the result of the nearest line above that gave a number. Lines like `k = 5`, definitions and errors are skipped.' },
           { p: '`ans` depends on where the line is: insert or delete lines above it and it may point to another result. `#3` always means line 3, so it is the safer choice. Tap a result to insert its `#`.' },
+          { p: 'A result from the Simple tab appears as a button **Use … from Simple** below the line while it is empty: tap it to put that number (at full precision) in the line.' },
+          { p: 'Long press (or right click) on a result to copy it to the clipboard.' },
         ],
       },
       {
@@ -377,7 +392,7 @@ export const HELP: Record<Mode, ModeHelp> = {
         summary: '`k = 1` becomes a slider; graphs with `k` move along.',
         details: [
           { examples: ['k = 1', 'k sin(x)', 'sin(k x)'], target: 'graph' },
-          { p: 'The slider goes from −10 to 10, or wider for bigger values. Typing a new value in the line also works.' },
+          { p: 'The slider goes from −10 to 10, or wider for bigger values. Tap the number at either end to type a new range, for example 0 to 4. Typing a new value in the line also works.' },
         ],
       },
       {
@@ -419,6 +434,14 @@ export const HELP: Record<Mode, ModeHelp> = {
         summary: 'Tap the graph to see the values at that x.',
         details: [
           { p: 'A dot appears on every graph, with the values in a small panel; sequences show the nearest term. Tap the same place again to hide it.' },
+        ],
+      },
+      {
+        title: 'Zeros, tops and crossings',
+        summary: 'The top button marks zeros, maxima, minima and crossings.',
+        details: [
+          { p: 'Turn on the button with the curve and dots (top of the buttons on the plot). Every graph in view then gets its zeros (open dots), its highest and lowest points (filled dots) and the points where two graphs cross, each with its coordinates. Move or zoom and they are found again.' },
+          { examples: ['x^3 − 3x', 'cos(x)'], target: 'graph' },
         ],
       },
       {

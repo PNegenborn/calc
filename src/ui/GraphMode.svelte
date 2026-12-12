@@ -35,6 +35,22 @@
 
   const names = $derived(new Map(views.filter((v) => v.name).map((v) => [v.id, v.name!])));
 
+  const showNumber = (n: number) => String(n).replace('-', '−');
+
+  /** A new end of a slider, typed in the field at that end. */
+  function setEnd(v: EntryView, end: 'min' | 'max', field: HTMLInputElement) {
+    const n = Number(field.value.replace(/[−–]/g, '-').replace(',', '.').trim());
+    const s = graph.views.find((x) => x.id === v.id)?.slider; // the current range, not an old copy
+    if (!s) return;
+    const [min, max] = end === 'min' ? [n, s.max] : [s.min, n];
+    if (field.value.trim() === '' || !Number.isFinite(n) || !(max > min)) {
+      field.value = showNumber(s[end]); // not a valid range: put the old end back
+      return;
+    }
+    graph.setRange(v.id, min, max);
+    refresh();
+  }
+
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(graph.state(view)));
@@ -212,7 +228,14 @@
               <div class="error">{v.error.message}{#if v.error.hint}<span class="hint"> · {v.error.hint}</span>{/if}</div>
             {:else if v.slider}
               <div class="slider">
-                <span class="end">{String(v.slider.min).replace("-", "−")}</span>
+                <input
+                  class="end"
+                  inputmode="decimal"
+                  value={showNumber(v.slider.min)}
+                  aria-label="{v.slider.name} slider from"
+                  onchange={(e) => setEnd(v, 'min', e.currentTarget)}
+                  onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                />
                 <input
                   type="range"
                   min={v.slider.min}
@@ -223,7 +246,14 @@
                   oninput={(e) => { graph.setSlider(v.id, Number(e.currentTarget.value)); views = graph.views; drawables = graph.drawables; }}
                   onchange={save}
                 />
-                <span class="end">{String(v.slider.max).replace("-", "−")}</span>
+                <input
+                  class="end"
+                  inputmode="decimal"
+                  value={showNumber(v.slider.max)}
+                  aria-label="{v.slider.name} slider to"
+                  onchange={(e) => setEnd(v, 'max', e.currentTarget)}
+                  onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                />
               </div>
             {:else if v.note}
               <div class="note">{v.note}</div>
@@ -282,7 +312,7 @@
     right: 8px;
     padding: 4px 9px;
     border-radius: 8px;
-    background: rgba(29, 33, 41, 0.9);
+    background: var(--overlay);
     color: var(--key-op-text);
     font-size: 12px;
   }
@@ -383,9 +413,21 @@
     flex: 1;
     accent-color: var(--key-eq);
   }
+  /* The ends of a slider: tap to type a new range */
   .end {
-    font-size: 11px;
-    color: var(--text-faint);
+    width: 3.6em;
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--surface-raised);
+    color: var(--text-dim);
+    font: inherit;
+    font-size: 12px;
+    text-align: center;
+  }
+  .end:focus {
+    outline: 1px solid var(--key-op-text);
+    color: var(--text);
   }
 
   .intro {

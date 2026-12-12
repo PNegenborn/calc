@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bounds, fitY, formatBound, formatTick, formatValue, fromPx, fromPy, gridStep, homeView, sampleCurve, squareView, toPx, upgradeView,
-  viewFromBounds, visibleValues, zoomAt,
+  viewFromBounds, visibleValues, zoomAt, type Feature, findFeatures,
 } from '../src/ui/plotmath';
 
 const size = { width: 400, height: 300 };
@@ -79,5 +79,57 @@ describe('plot math', () => {
     expect(sampleCurve((x) => 1 / x, v, size).length).toBe(2);
     expect(sampleCurve(Math.tan, v, size)).toHaveLength(7); // 6 asymptotes in [−10, 10]
     expect(sampleCurve((x) => 1000 * x, v, size)).toHaveLength(1); // steep, but continuous
+  });
+});
+
+describe('points of interest', () => {
+  const size = { width: 400, height: 400 };
+  const view = { cx: 0, cy: 0, sx: 20, sy: 20 }; // x and y from −10 to 10
+  const curve = (f: (x: number) => number, color = '#5b9cff') => ({ kind: 'curve' as const, id: 1, color, f });
+  const of = (fs: Feature[], kind: Feature['kind']) => fs.filter((f) => f.kind === kind);
+
+  it('finds the zeros and the bottom of a parabola', () => {
+    const fs = findFeatures([curve((x) => x * x - 2)], view, size);
+    const roots = of(fs, 'root').map((f) => f.x).sort((a, b) => a - b);
+    expect(roots).toHaveLength(2);
+    expect(roots[0]).toBeCloseTo(-Math.SQRT2, 9);
+    expect(roots[1]).toBeCloseTo(Math.SQRT2, 9);
+    const [min] = of(fs, 'min');
+    expect(min!.x).toBeCloseTo(0, 6);
+    expect(min!.y).toBeCloseTo(-2, 9);
+    expect(of(fs, 'max')).toHaveLength(0);
+  });
+
+  it('finds the tops and bottoms of sin(x)', () => {
+    const fs = findFeatures([curve(Math.sin)], view, size);
+    expect(of(fs, 'root')).toHaveLength(7); // −3π … 3π
+    const maxima = of(fs, 'max');
+    expect(maxima.length).toBe(3);
+    for (const m of maxima) {
+      expect(m.y).toBeCloseTo(1, 9);
+      expect(Math.sin(m.x)).toBeCloseTo(1, 9);
+    }
+    expect(of(fs, 'min').length).toBe(3);
+  });
+
+  it('does not take the jumps of tan(x) for zeros', () => {
+    const fs = findFeatures([curve(Math.tan)], view, size);
+    const roots = of(fs, 'root');
+    expect(roots).toHaveLength(7);
+    for (const r of roots) expect(Math.abs(Math.tan(r.x))).toBeLessThan(1e-9);
+  });
+
+  it('finds where two curves cross', () => {
+    const fs = findFeatures([curve((x) => x * x), curve((x) => x + 2, '#ff7a7a')], view, size);
+    const cross = of(fs, 'cross').map((f) => [f.x, f.y]).sort((a, b) => a[0]! - b[0]!);
+    expect(cross).toHaveLength(2);
+    expect(cross[0]![0]).toBeCloseTo(-1, 9);
+    expect(cross[0]![1]).toBeCloseTo(1, 9);
+    expect(cross[1]![0]).toBeCloseTo(2, 9);
+    expect(cross[1]![1]).toBeCloseTo(4, 9);
+  });
+
+  it('marks nothing for a straight line that never reaches 0 in view', () => {
+    expect(findFeatures([curve(() => 3)], view, size)).toEqual([]);
   });
 });
