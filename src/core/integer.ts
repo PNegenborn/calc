@@ -182,6 +182,6 @@ export const flipBit = (x: bigint, i: number, fmt: IntFormat): bigint => wrap(to
 /** The character with this code: printable ASCII and Latin-1 only (0x20–0xFF). */
 export function character(x: bigint): string | undefined {
   if (x < 0x20n || x > 0xffn || (x >= 0x7fn && x < 0xa0n)) return undefined;
-  if (x === 0x20n) return 'spatie';
+  if (x === 0x20n) return 'space';
   return String.fromCodePoint(Number(x));
 }

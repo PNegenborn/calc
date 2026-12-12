@@ -2,15 +2,22 @@
 
 A calculator that runs as a web app and can be installed as an app (PWA), offline too.
 
-- **Simple**: big keys for everyday sums. ✅
-- **Scientific**: formulas, functions, variables and recursive sequences in a notebook that is kept between visits. ✅
-- **Programmer**: integers from 8 to 128 bit in HEX/DEC/OCT/BIN, a bit panel, logic operations and shifts, plus an IEEE-754 view for 16, 32 and 64 bit floats. ✅
-- **Graph**: plot functions, sliders for variables, recursive sequences as points and cobweb diagrams; pan, zoom and trace. ✅
+- **Simple**: big keys for everyday sums, with a history that is kept.
+- **Scientific**: formulas, functions, variables, recursive sequences and complex numbers in a notebook that is kept between visits.
+- **Programmer**: integers from 8 to 128 bit in HEX/DEC/OCT/BIN, a bit panel, logic operations and shifts, plus an IEEE-754 view for 16, 32 and 64 bit floats.
+- **Graph**: plot functions, sliders for variables, sequences as points, cobweb and bifurcation diagrams; pan, zoom, stretch the axes, trace, and mark zeros, extrema and crossings.
 
-The **?** button opens help for the current mode, with a reference of all functions and examples you can tap to try.
+The **?** button opens help per mode, with a reference of all functions and examples you can tap to try. Dark and light theme.
 
 It calculates with decimals (40 digits) instead of floats, so `0.1 + 0.2 = 0.3`.
-The input language is described in [docs/syntax.md](docs/syntax.md).
+
+**Live**: <https://pnegenborn.github.io/calc/>
+
+## Documentation
+
+- [User guide](docs/user-guide.md): what calc can do and how to use it.
+- [Architecture](docs/architecture.md): how the software works and is put together.
+- [Syntax](docs/syntax.md): the exact rules of the input language.
 
 ## Development
 
@@ -45,5 +52,5 @@ src/core/   calculation engine: tokenizer → parser → evaluator, integers, IE
             (independent of the UI, fully tested)
 src/ui/     interface (Svelte): keypads as data, mode logic in .ts files
 tests/      Vitest
-docs/       specification of the input language
+docs/       user guide, architecture, specification of the input language
 ```
