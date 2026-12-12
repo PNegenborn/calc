@@ -320,13 +320,11 @@
     {/if}
   </section>
 
-  <!-- The keys above, the input line at the bottom: as in the graph mode, the line
-       stays where it is when the phone keyboard opens and pushes nothing out of view. -->
-  {#if !keyboardOpen}
-    <section class="keys">
-      <Keypad {keys} columns={5} compact onpress={press} />
-    </section>
-  {/if}
+  <!-- The keys stay while you type with the phone keyboard, as the graph mode keeps its
+       screen; pressing one does not take the focus away from the text field. -->
+  <section class="keys" onpointerdown={(e) => keyboardOpen && e.preventDefault()}>
+    <Keypad {keys} columns={5} compact onpress={press} />
+  </section>
 
   <section class="editor" class:is-editing={editingId !== undefined}>
     {#if editingId !== undefined}
@@ -631,6 +629,8 @@
   }
 
   .keys {
-    height: min(52dvh, 480px);
+    /* a share of the visible screen, so it also fits above a phone keyboard */
+    height: min(calc(var(--app-h, 100dvh) * 0.52), 480px);
+    flex-shrink: 0;
   }
 </style>

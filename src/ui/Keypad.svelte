@@ -39,6 +39,8 @@
     display: grid;
     gap: var(--gap);
     height: 100%;
+    /* equal rows that may shrink, so all keys fit in a short space (above a phone keyboard) */
+    grid-auto-rows: minmax(0, 1fr);
   }
   .keypad.compact {
     gap: 6px;
@@ -50,6 +52,8 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
+    min-height: 0;
+    padding: 0;
     border-radius: var(--radius);
     font-size: clamp(24px, 7.5vw, 32px);
     font-weight: 400;
