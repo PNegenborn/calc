@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleHeight } from './viewport';
   import { onMount, tick } from 'svelte';
   import { LineEditor } from './editor';
   import Keypad from './Keypad.svelte';
@@ -105,12 +106,12 @@
     if (list) list.scrollTop = list.scrollHeight;
   });
 
-  // Android's back button hides the keyboard but leaves the field focused. The page
-  // then grows back to full height: take that as "keyboard closed" and show the keys.
-  let fullHeight = window.innerHeight;
+  // Android's back button hides the keyboard but leaves the field focused. The visible
+  // part of the screen then grows back to full height: take that as "keyboard closed".
+  let fullHeight = visibleHeight();
   let shrunk = false;
   function onresize() {
-    const h = window.innerHeight;
+    const h = visibleHeight();
     if (!keyboardOpen) {
       fullHeight = Math.max(fullHeight, h);
       return;
@@ -121,6 +122,11 @@
       native?.blur();
     }
   }
+  $effect(() => {
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', onresize);
+    return () => vv?.removeEventListener('resize', onresize);
+  });
   $effect(() => {
     if (!keyboardOpen) shrunk = false;
   });
@@ -273,7 +279,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onpaste} {onresize} />
+<svelte:window {onkeydown} {onpaste} />
 <svelte:document {onselectionchange} />
 
 <div class="sci">

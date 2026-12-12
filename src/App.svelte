@@ -5,6 +5,7 @@
   import ProgrammerMode from './ui/ProgrammerMode.svelte';
   import ScientificMode from './ui/ScientificMode.svelte';
   import SimpleMode from './ui/SimpleMode.svelte';
+  import { trackViewport } from './ui/viewport';
 
   type Mode = 'simple' | 'scientific' | 'programmer' | 'graph';
   const MODES: { id: Mode; label: string }[] = [
@@ -20,6 +21,8 @@
   $effect(() => {
     localStorage.setItem('calc.mode', mode);
   });
+
+  $effect(() => trackViewport());
 
   let helpOpen = $state(false);
   /** An example from the help, waiting to be put in the input line of a mode. */
@@ -63,7 +66,9 @@
 
 <style>
   .app {
-    height: 100dvh;
+    /* the visible part of the screen, also above a phone keyboard (see viewport.ts) */
+    height: var(--app-h, 100dvh);
+    transform: translateY(var(--app-top, 0px));
     max-width: 480px;
     margin: 0 auto;
     display: flex;
