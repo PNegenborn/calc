@@ -68,7 +68,6 @@
   .app {
     /* the visible part of the screen, also above a phone keyboard (see viewport.ts) */
     height: var(--app-h, 100dvh);
-    transform: translateY(var(--app-top, 0px));
     max-width: 480px;
     margin: 0 auto;
     display: flex;

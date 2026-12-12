@@ -320,6 +320,14 @@
     {/if}
   </section>
 
+  <!-- The keys above, the input line at the bottom: as in the graph mode, the line
+       stays where it is when the phone keyboard opens and pushes nothing out of view. -->
+  {#if !keyboardOpen}
+    <section class="keys">
+      <Keypad {keys} columns={5} compact onpress={press} />
+    </section>
+  {/if}
+
   <section class="editor" class:is-editing={editingId !== undefined}>
     {#if editingId !== undefined}
       <div class="edit-bar">
@@ -384,12 +392,6 @@
       {/if}
     </div>
   </section>
-
-  {#if !keyboardOpen}
-    <section class="keys">
-      <Keypad {keys} columns={5} compact onpress={press} />
-    </section>
-  {/if}
 </div>
 
 <style>
