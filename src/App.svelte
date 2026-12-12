@@ -58,7 +58,7 @@
 </main>
 
 {#if helpOpen}
-  <HelpPanel start={mode} onclose={() => (helpOpen = false)} ontry={tryExample} />
+  <HelpPanel {mode} onclose={() => (helpOpen = false)} ontry={tryExample} />
 {/if}
 
 <style>

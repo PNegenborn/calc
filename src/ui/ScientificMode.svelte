@@ -106,6 +106,26 @@
     if (list) list.scrollTop = list.scrollHeight;
   });
 
+  // Android's back button hides the keyboard but leaves the field focused. The page
+  // then grows back to full height: take that as "keyboard closed" and show the keys.
+  let fullHeight = window.innerHeight;
+  let shrunk = false;
+  function onresize() {
+    const h = window.innerHeight;
+    if (!keyboardOpen) {
+      fullHeight = Math.max(fullHeight, h);
+      return;
+    }
+    if (h < fullHeight * 0.8) shrunk = true;
+    else if (shrunk && h > fullHeight * 0.9) {
+      shrunk = false;
+      native?.blur();
+    }
+  }
+  $effect(() => {
+    if (!keyboardOpen) shrunk = false;
+  });
+
   async function scrollToEnd() {
     await tick();
     list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
@@ -191,14 +211,17 @@
   /** Tap in the line: put the cursor where the finger is. */
   function placeCursor(e: MouseEvent) {
     const pos = caretAt(e.clientX, e.clientY);
-    if (!pos || !line) return;
-    const part = pos.node.parentElement;
-    if (part?.classList.contains('before')) ed.set(ed.text, pos.offset);
-    else if (part?.classList.contains('after')) ed.set(ed.text, ed.cursor + pos.offset);
+    const part = pos?.node.parentElement;
+    if (pos && part?.classList.contains('before')) ed.set(ed.text, pos.offset);
+    else if (pos && part?.classList.contains('after')) ed.set(ed.text, ed.cursor + pos.offset);
     else ed.end();
     syncEditor();
-    if (keyboardOpen) openKeyboard();
+    // On a phone or tablet a tap in the line brings up its keyboard, as in a normal text field
+    if (keyboardOpen || touch.matches) openKeyboard();
   }
+
+  /** A touch screen without a mouse: phones and tablets. */
+  const touch = window.matchMedia('(pointer: coarse)');
 
   function caretAt(x: number, y: number): { node: Node; offset: number } | undefined {
     const doc = document as Document & {
@@ -245,7 +268,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onpaste} />
+<svelte:window {onkeydown} {onpaste} {onresize} />
 
 <div class="sci">
   <section class="notebook" bind:this={list} aria-label="notebook">

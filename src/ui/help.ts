@@ -14,10 +14,22 @@ export type Block =
   /** Two columns: a key or term, and what it does. */
   | { rows: [string, string][] };
 
-export interface Section {
-  id: 'simple' | 'scientific' | 'programmer' | 'graph' | 'reference';
+export type Mode = 'simple' | 'scientific' | 'programmer' | 'graph';
+
+/** One thing you can do: a one-line summary, with more on request. */
+export interface Topic {
   title: string;
-  blocks: Block[];
+  summary: string;
+  details: Block[];
+  /** Show the searchable list of all functions under this topic. */
+  reference?: boolean;
+}
+
+export interface ModeHelp {
+  mode: Mode;
+  title: string;
+  intro: string;
+  topics: Topic[];
 }
 
 export interface FunctionDoc {
@@ -84,104 +96,347 @@ export const CONSTANTS_DOC: FunctionDoc[] = [
   { name: 'ans', signature: 'ans', description: 'the previous result', example: 'ans * 2' },
 ];
 
-export const SECTIONS: Section[] = [
-  {
-    id: 'simple',
+export const HELP: Record<Mode, ModeHelp> = {
+  simple: {
+    mode: 'simple',
     title: 'Simple',
-    blocks: [
-      { p: 'A plain calculator for everyday sums. Type a sum and press `=`. The small line above the result shows the answer while you type.' },
-      { rows: [
-        ['after `=`', 'an operator continues with the result, a digit starts a new sum'],
-        ['`±`', 'changes the sign of the number you are typing'],
-        ['`%`', 'divides by 100: `50 × 10%` is 5'],
-        ['clock button', 'history: tap a result to continue with it'],
-        ['keyboard', 'digits, `+ - * /`, Enter, Backspace, Esc'],
-      ] },
-      { p: 'Numbers are exact decimals, so `0.1 + 0.2` is exactly 0.3.' },
+    intro: 'A plain calculator with big keys for everyday sums.',
+    topics: [
+      {
+        title: 'Calculate',
+        summary: 'Type a sum and press `=`. The answer shows while you type.',
+        details: [
+          { p: 'The small line above shows the result so far; after `=` the sum moves up and the answer is shown big.' },
+          { p: '`×` and `÷` go before `+` and `−`: `2 + 3 × 4` is 14.' },
+          { p: 'Numbers are exact decimals, so `0.1 + 0.2` is exactly 0.3. Long numbers get a smaller font so they still fit.' },
+        ],
+      },
+      {
+        title: 'Keep going with the result',
+        summary: 'After `=`, an operator continues with the answer.',
+        details: [
+          { rows: [
+            ['after `=`, press `+ − × ÷`', 'continue with the answer'],
+            ['after `=`, press a digit', 'start a new sum'],
+          ] },
+          { p: 'The full answer is used, not the rounded text on the screen: `1 ÷ 3 =` then `× 3 =` gives exactly 1.' },
+        ],
+      },
+      {
+        title: 'Sign and percent',
+        summary: '`±` changes the sign, `%` divides by 100.',
+        details: [
+          { p: '`±` works on the number you are typing: `5 × 3` then `±` gives `5 × −3`.' },
+          { p: '`%` divides by 100: `50 × 10%` is 5.' },
+        ],
+      },
+      {
+        title: 'Correct a mistake',
+        summary: '`⌫` removes the last character, `C` clears everything.',
+        details: [
+          { p: 'When a sum cannot be calculated, such as dividing by zero, the message is shown in red and the sum stays, so you can fix it with `⌫`.' },
+        ],
+      },
+      {
+        title: 'History',
+        summary: 'The clock button shows your earlier answers.',
+        details: [
+          { p: 'The newest answer is at the top. Tap an answer to continue calculating with it.' },
+          { p: 'The history of this mode is cleared when the app is closed. For calculations you want to keep, use the Scientific mode.' },
+        ],
+      },
+      {
+        title: 'Keyboard on a PC',
+        summary: 'Type digits and `+ - * /`, then Enter.',
+        details: [
+          { rows: [
+            ['digits, `.` or `,`', 'type a number'],
+            ['`+ - * /` (also `x` and `:`)', 'operators'],
+            ['`%`, `(` `)`', 'percent and brackets'],
+            ['Enter or `=`', 'calculate'],
+            ['Backspace', 'remove the last character'],
+            ['Esc or Delete', 'clear'],
+          ] },
+        ],
+      },
     ],
   },
-  {
-    id: 'scientific',
+
+  scientific: {
+    mode: 'scientific',
     title: 'Scientific',
-    blocks: [
-      { p: 'A notebook: every line stays, with its result. Tap a line to change it; everything below it is calculated again. Tap a result to use it in the line you are typing as `#3`.' },
-      { p: 'Store a value with `=`, a formula with `:=`. A formula follows its parts when they change:' },
-      { examples: ['r = 2', 'area := π r²', 'r = 3'], target: 'scientific' },
-      { p: 'Your own functions use the latest values of the variables in them:' },
-      { examples: ['k = 3', 'f(x) = k x² + 1', 'f(2)'], target: 'scientific' },
-      { p: 'Sequences: give a start value and a rule. `a(n+1) = …` works too.' },
-      { examples: ['a(0) = 1', 'a(n) = 0.5a(n−1) + 2', 'a(30)'], target: 'scientific' },
-      { examples: ['fib(0) = 0', 'fib(1) = 1', 'fib(n) = fib(n−1) + fib(n−2)', 'fib(80)'], target: 'scientific' },
-      { rows: [
-        ['`2nd`', 'second function of a key (small, top right); works for one key'],
-        ['DEG/RAD/GRAD', 'angle mode; `30°` is always degrees'],
-        ['`2x`, `2π`, `3(1+x)`', 'implicit multiplication'],
-        ['`1/2x`', 'is 1/(2x): implicit multiplication goes first'],
-        ['`-2^2`', 'is −4: powers go before the minus'],
-        ['`2^3^2`', 'is 2^9: powers go from right to left'],
-        ['`==`', 'compare; gives 1 (true) or 0 (false)'],
-        ['`// text`', 'a comment line, shown as a heading'],
-        ['⌨', 'type with the phone keyboard instead of the keys; tap again to go back'],
-        ['keyboard', 'on a PC just type; Enter, Esc, arrows, Home, End, paste'],
-      ] },
+    intro: 'A notebook for formulas: every line stays with its result, and when you change a line, everything below it is calculated again.',
+    topics: [
+      {
+        title: 'Lines and results',
+        summary: 'Type a line and press ⏎. Tap a line to change it.',
+        details: [
+          { p: 'Each line gets a number (`#1`, `#2`, …) and its result. While you type, a preview shows below the line.' },
+          { rows: [
+            ['tap a line', 'edit it; **Delete** removes it, **Cancel** stops editing'],
+            ['tap a result', 'put `#3` (its line number) in the line you are typing'],
+            ['`// text`', 'a comment, shown as a heading'],
+            ['Clear all', 'tap twice to start a new notebook'],
+          ] },
+          { p: 'An unfinished line is not added: you get a message such as "The input is incomplete". Missing closing brackets are added for you. The notebook is kept when you close the app.' },
+        ],
+      },
+      {
+        title: 'Variables',
+        summary: '`r = 2` stores a value, `area := π r²` a formula.',
+        details: [
+          { p: 'With `=` the value is calculated once and stored. With `:=` the formula itself is stored and follows its parts when they change:' },
+          { examples: ['r = 2', 'area := π r²', 'r = 3', 'area'], target: 'scientific' },
+          { p: 'Change `r = 2` into `r = 3` in the notebook and every line that uses it is recalculated.' },
+        ],
+      },
+      {
+        title: 'Your own functions',
+        summary: '`f(x) = k x² + 1`, then use `f(3)`.',
+        details: [
+          { p: 'A function uses the latest values of the variables in it, so changing `k` changes `f`:' },
+          { examples: ['k = 3', 'f(x) = k x² + 1', 'f(2)'], target: 'scientific' },
+          { p: 'More parameters work too:' },
+          { examples: ['hyp(a, b) = √(a² + b²)', 'hyp(3, 4)'], target: 'scientific' },
+          { p: 'A name is either a variable or a function, not both. Built-in names such as `sin` or `pi` cannot be redefined.' },
+        ],
+      },
+      {
+        title: 'Sequences',
+        summary: 'A start value and a rule: `a(0) = 1`, `a(n) = 0.5a(n−1) + 2`.',
+        details: [
+          { p: 'Give one or more start values and a general rule. The terms are calculated from the bottom up and remembered, so even `a(10000)` is quick.' },
+          { examples: ['a(0) = 1', 'a(n) = 0.5a(n−1) + 2', 'a(30)'], target: 'scientific' },
+          { p: 'The rule may look back several terms, and may also be written forwards as `x(n+1) = …`:' },
+          { examples: ['fib(0) = 0', 'fib(1) = 1', 'fib(n) = fib(n−1) + fib(n−2)', 'fib(80)'], target: 'scientific' },
+          { p: 'Terms exist only for whole numbers from the first start value up: `a(−1)` and `a(1.5)` give an error. In the Graph mode a sequence is drawn as points.' },
+        ],
+      },
+      {
+        title: 'Earlier results: ans and #',
+        summary: '`ans` is the previous result, `#3` the result of line 3.',
+        details: [
+          { p: '`ans` is the result of the nearest line above that gave a number. Lines like `k = 5`, definitions and errors are skipped.' },
+          { p: '`ans` depends on where the line is: insert or delete lines above it and it may point to another result. `#3` always means line 3, so it is the safer choice. Tap a result to insert its `#`.' },
+        ],
+      },
+      {
+        title: 'Writing formulas',
+        summary: '`2x`, `3(1+x)` and `π r²` multiply without `×`.',
+        details: [
+          { rows: [
+            ['`2x`, `2π`, `3(1+x)`', 'implicit multiplication'],
+            ['`1/2x`', 'is 1/(2x): implicit multiplication goes first'],
+            ['`-2^2`', 'is −4: powers go before the minus'],
+            ['`2^3^2`', 'is 2^9: powers go from right to left'],
+            ['`2^3!`', 'is 2^6: `!` goes before `^`'],
+            ['`30°`', 'always degrees, whatever the angle mode'],
+            ['`x²`, `√x`, `x!`', 'square, root and factorial'],
+            ['`1.5e3`', '1500'],
+            ['`0x1F`, `0b101`, `0o17`', 'hex, binary and octal numbers'],
+            ['`==` `!=` `<` `<=`', 'compare; 1 means true, 0 false'],
+            ['`7 mod 3`', 'remainder; the sign follows the divisor'],
+          ] },
+          { examples: ['if(2 > 1, 10, 20)', 'sum(k, 1, 100, k²)', 'prod(k, 1, 5, k)'], target: 'scientific' },
+        ],
+      },
+      {
+        title: 'The keys',
+        summary: '`2nd` gives the small functions on the keys.',
+        details: [
+          { rows: [
+            ['`2nd`', 'the second function of a key (shown small, top right); for one key'],
+            ['DEG / RAD / GRAD', 'the angle mode for sin, cos, tan and their inverses'],
+            ['◀ ▶', 'move the cursor (tapping the line opens the phone keyboard)'],
+            ['`⌫`, `C`', 'remove a character, clear the line'],
+            ['`ans`, `:=`', 'previous result, define a formula'],
+          ] },
+        ],
+      },
+      {
+        title: 'Typing with a keyboard',
+        summary: 'Tap the line for the phone keyboard; on a PC just type.',
+        details: [
+          { p: 'On a phone or tablet, tap the line (or ⌨ below it) to type with the phone keyboard. The calculator keys make room while it is open; Enter calculates and the keyboard stays open. Close the keyboard, or tap ⌨ again, to get the keys back. With the keys, ◀ ▶ move the cursor without opening the keyboard.' },
+          { p: 'On a PC, type freely: `*` becomes `×`. Enter calculates, Esc clears the line (or stops editing), the arrows, Home and End move the cursor, and you can paste.' },
+        ],
+      },
+      {
+        title: 'All functions',
+        summary: 'Every function and constant, with an example to try.',
+        details: [{ p: 'Tap an example to put it in the line.' }],
+        reference: true,
+      },
     ],
   },
-  {
-    id: 'programmer',
+
+  programmer: {
+    mode: 'programmer',
     title: 'Programmer',
-    blocks: [
-      { p: '**Int** calculates with whole numbers of a fixed size, like a computer does. Choose 8 to 128 bits and signed (±) or unsigned (+).' },
-      { rows: [
-        ['HEX/DEC/OCT', 'tap a row to type in that base; BIN is always shown'],
-        ['bits', 'tap a bit to flip it'],
-        ['overflow', 'a result that does not fit wraps around: `127 + 1` is −128 in 8 bits'],
-        ['`÷` `mod`', 'whole division (cuts off) and remainder'],
-        ['`AND OR XOR NOT`', 'bit by bit; `NAND` `NOR` too'],
-        ['`<<` `>>`', 'shift; `>>` keeps the sign when signed'],
-        ['`>>>`', 'shift right, filling with zeros'],
-        ['`ROL` `ROR`', 'rotate: bits that fall off come back on the other side'],
-        ['`BSWAP`', 'reverse the byte order (endianness)'],
-        ['order', 'like C: `× ÷ mod`, then `+ −`, shifts, `AND`, `XOR`, `OR`'],
-      ] },
-      { p: '**Float** shows how a decimal number is stored as an IEEE-754 float of 16, 32 or 64 bits: sign (red), exponent (yellow) and mantissa (blue).' },
-      { rows: [
-        ['stored value', 'the exact number the bits mean; `0.1` cannot be stored exactly'],
-        ['`ulp ▲▼`', 'step to the next or previous float: one "unit in the last place"'],
-        ['HEX', 'type a bit pattern, such as `3DCCCCCD`'],
-        ['∞, NaN', 'special values: all exponent bits are 1'],
-      ] },
+    intro: 'Whole numbers the way a computer stores them, and a look inside floating-point numbers. Switch between **Int** and **Float** at the top.',
+    topics: [
+      {
+        title: 'Word size and sign',
+        summary: 'Choose 8 to 128 bits, signed (±) or unsigned (+).',
+        details: [
+          { p: 'The word size is how many bits a number has. Signed numbers use two\'s complement: in 8 bits they go from −128 to 127, unsigned from 0 to 255.' },
+          { p: 'When you change the size or the sign, the bit pattern stays and is read again: 8-bit `FF` is −1 signed and 255 unsigned.' },
+        ],
+      },
+      {
+        title: 'Number bases',
+        summary: 'The number in HEX, DEC, OCT and BIN at once.',
+        details: [
+          { p: 'Tap the HEX, DEC or OCT row to type in that base; keys that do not exist in it (such as `A` in DEC) are greyed out. BIN is always shown in the bit panel.' },
+        ],
+      },
+      {
+        title: 'The bits',
+        summary: 'Tap a bit to flip it.',
+        details: [
+          { p: 'The bits are shown in rows of 16, with the number of the lowest bit on the right. In 128 bits, switch between the upper and lower half.' },
+          { p: 'Below the bits: the number of ones, leading and trailing zeros, and the character with this code (65 is ‘A’).' },
+        ],
+      },
+      {
+        title: 'Arithmetic and overflow',
+        summary: '`+ − × ÷ mod` with whole numbers; results wrap around.',
+        details: [
+          { p: '`÷` cuts off the decimals (towards zero) and `mod` is the remainder, with the sign of the number divided, as in C.' },
+          { p: 'A result that does not fit wraps around, and **overflow** is shown: `127 + 1` is −128 in 8-bit signed. Numbers that do not fit cannot be typed.' },
+        ],
+      },
+      {
+        title: 'Bit operations',
+        summary: '`AND OR XOR NOT`, shifts, rotations and byte swap.',
+        details: [
+          { rows: [
+            ['`AND OR XOR`', 'bit by bit; `NAND` and `NOR` too'],
+            ['`NOT`', 'flip all bits'],
+            ['`<<` `>>`', 'shift; `>>` keeps the sign when signed'],
+            ['`>>>`', 'shift right, filling with zeros'],
+            ['`ROL` `ROR`', 'rotate: bits that fall off come back on the other side'],
+            ['`BSWAP`', 'reverse the byte order (endianness)'],
+          ] },
+          { p: 'The order is like in C: `× ÷ mod`, then `+ −`, then shifts and rotations, `AND`, `XOR` and finally `OR`. So `1 + 2 << 3` is 24. Use brackets when in doubt.' },
+        ],
+      },
+      {
+        title: 'Float: how decimals are stored',
+        summary: 'See a number as an IEEE-754 float of 16, 32 or 64 bits.',
+        details: [
+          { p: 'Type a decimal number, or tap HEX and type a bit pattern such as `3DCCCCCD`. The bits are coloured: sign red, exponent yellow, mantissa blue.' },
+          { p: 'Most decimals cannot be stored exactly. **stored value** shows the exact number the bits mean, and the difference with what you typed: `0.1` as a double is 0.1000000000000000055511…' },
+        ],
+      },
+      {
+        title: 'Float: ulp and special values',
+        summary: '`ulp ▲▼` steps to the next float; ∞, NaN, max and min.',
+        details: [
+          { p: 'There are gaps between floats. One ulp ("unit in the last place") is the step to the next float, and it grows with the number: above 2²⁴ a 32-bit float can only store even numbers.' },
+          { p: 'With all exponent bits 1 a float is ∞ or NaN ("not a number"); with all 0 it is zero or a tiny "subnormal" number. `max` and `min` show the largest and the smallest positive value.' },
+        ],
+      },
+      {
+        title: 'Keyboard on a PC',
+        summary: 'Digits and `a`–`f`, plus `& | ^ ~ < >`.',
+        details: [
+          { rows: [
+            ['`0`–`9`, `a`–`f`', 'digits (as far as the base allows)'],
+            ['`+ - * / %`', 'arithmetic; `%` is mod'],
+            ['`& | ^ ~`', 'AND, OR, XOR, NOT'],
+            ['`<` `>`', 'shift left, right'],
+            ['Enter, Backspace, Esc', 'calculate, delete, clear'],
+            ['Float: `e`, `-`, ↑ ↓', 'exponent, sign, ulp up and down'],
+          ] },
+        ],
+      },
     ],
   },
-  {
-    id: 'graph',
+
+  graph: {
+    mode: 'graph',
     title: 'Graph',
-    blocks: [
-      { p: 'Type a formula in `x` and press ⏎. Tap a line to change it, the coloured dot to hide it.' },
-      { examples: ['sin(x)', 'y = x² − 2', 'abs(x) − 1'], target: 'graph' },
-      { p: 'A line like `k = 1` becomes a slider. Every graph that uses `k` moves along:' },
-      { examples: ['k = 1', 'k sin(x)'], target: 'graph' },
-      { p: 'Sequences are drawn as points. When each term only depends on the one before, `cobweb` shows the steps on the graph of the rule:' },
-      { examples: ['r = 3.2', 'p(0) = 0.2', 'p(n+1) = r p(n)(1 − p(n))'], target: 'graph' },
-      { rows: [
-        ['drag', 'move the view'],
-        ['pinch, wheel, + −', 'zoom'],
-        ['drag the numbers', 'along an axis: stretch or squeeze only that axis (the wheel over the numbers does the same)'],
-        ['⤢', 'type the visible range, and: **Fit y** fits the y axis to the graphs, **1:1** gives both axes the same scale, **(0,0)** centres on the origin'],
-        ['⌂', 'back to −10 … 10'],
-        ['tap', 'show the values at that x; tap again to hide'],
-        ['RAD', 'angle mode of the graph'],
-      ] },
-      { p: 'Functions and variables from the scientific notebook can be used here as well.' },
+    intro: 'Draw formulas in x, explore them with sliders, and watch sequences step by step.',
+    topics: [
+      {
+        title: 'Formulas',
+        summary: 'Type a formula in `x` and press ⏎.',
+        details: [
+          { examples: ['sin(x)', 'y = x² − 2', 'abs(x) − 1'], target: 'graph' },
+          { rows: [
+            ['tap a line', 'edit it'],
+            ['tap the coloured dot', 'hide or show the graph'],
+            ['×', 'delete the line'],
+          ] },
+          { p: 'You can define a function and draw it by its name, such as `f(x) = x³ − x` and then `f`. A formula without `x` is a horizontal line; its value is shown below the line, because it may be far out of view.' },
+        ],
+      },
+      {
+        title: 'Sliders',
+        summary: '`k = 1` becomes a slider; graphs with `k` move along.',
+        details: [
+          { examples: ['k = 1', 'k sin(x)', 'sin(k x)'], target: 'graph' },
+          { p: 'The slider goes from −10 to 10, or wider for bigger values. Typing a new value in the line also works.' },
+        ],
+      },
+      {
+        title: 'Sequences and cobweb',
+        summary: 'Sequences are drawn as points; `cobweb` shows the steps.',
+        details: [
+          { p: 'A sequence like `a(n) = …` is drawn as a point for every whole n.' },
+          { p: 'When each term only depends on the one before, `cobweb` draws the rule as a curve and the steps from term to term between it and the line y = x. Try a slider for `r` between 2.8 and 4:' },
+          { examples: ['r = 3.2', 'p(0) = 0.2', 'p(n+1) = r p(n)(1 − p(n))'], target: 'graph' },
+        ],
+      },
+      {
+        title: 'Moving around',
+        summary: 'Drag to move, pinch or `+ −` to zoom, ⌂ to go back.',
+        details: [
+          { rows: [
+            ['drag', 'move the view'],
+            ['pinch, mouse wheel, `+ −`', 'zoom in and out'],
+            ['⌂', 'back to −10 … 10 around (0, 0)'],
+          ] },
+        ],
+      },
+      {
+        title: 'Stretching the axes',
+        summary: 'Drag the numbers of an axis, or type the range with ⤢.',
+        details: [
+          { p: 'Drag the numbers along an axis to stretch or squeeze only that axis: away from the origin stretches, towards it squeezes. On a PC, the mouse wheel over the numbers does the same.' },
+          { p: '⤢ opens the visible range as numbers you can type (x from … to …, y from … to …), with three buttons:' },
+          { rows: [
+            ['Fit y', 'fit the y axis to the graphs in view'],
+            ['1:1', 'the same scale on both axes, so a circle looks round'],
+            ['(0,0)', 'centre on the origin, keeping the zoom'],
+          ] },
+        ],
+      },
+      {
+        title: 'Reading values',
+        summary: 'Tap the graph to see the values at that x.',
+        details: [
+          { p: 'A dot appears on every graph, with the values in a small panel; sequences show the nearest term. Tap the same place again to hide it.' },
+        ],
+      },
+      {
+        title: 'Angle mode and the notebook',
+        summary: 'RAD at the top right; notebook definitions work here too.',
+        details: [
+          { p: 'The graph has its own angle mode, RAD by default. Tap it to switch to DEG or GRAD.' },
+          { p: 'Variables, functions and sequences from the Scientific notebook can be used in the graph, so you can define something once and draw it here.' },
+        ],
+      },
+      {
+        title: 'All functions',
+        summary: 'Every function and constant you can use.',
+        details: [{ p: 'Tap an example to try it in the Scientific mode.' }],
+        reference: true,
+      },
     ],
   },
-  {
-    id: 'reference',
-    title: 'Functions',
-    blocks: [
-      { p: 'Tap an example to try it in the scientific mode.' },
-    ],
-  },
-];
+};
 
 /** Split text into plain, `code` and **bold** parts. */
 export function markup(text: string): { text: string; kind: 'plain' | 'code' | 'bold' }[] {

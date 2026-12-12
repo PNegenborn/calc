@@ -1,17 +1,16 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import { CONSTANTS_DOC, FUNCTIONS, type FunctionDoc, SECTIONS, type Section, type Target, markup } from './help';
+  import { CONSTANTS_DOC, FUNCTIONS, type FunctionDoc, HELP, type Mode, type Target, markup } from './help';
 
-  let { start, onclose, ontry }: {
-    /** The section to open at. */
-    start: Section['id'];
+  let { mode, onclose, ontry }: {
+    /** The mode this help is about. */
+    mode: Mode;
     onclose: () => void;
     /** Put an example in the input line of a mode. */
     ontry: (target: Target, line: string) => void;
   } = $props();
 
-  let body: HTMLElement | undefined = $state();
-  let current = $state<Section['id']>('simple');
+  const help = $derived(HELP[mode]);
+  let open = $state(new Set<number>());
   let filter = $state('');
 
   const shownFunctions = $derived(match(FUNCTIONS, filter));
@@ -23,27 +22,15 @@
     return list.filter((f) => f.name.toLowerCase().includes(s) || f.description.toLowerCase().includes(s));
   }
 
-  async function go(id: Section['id'], smooth = true) {
-    current = id;
-    await tick();
-    const el = body?.querySelector<HTMLElement>(`#help-${id}`);
-    if (el && body) body.scrollTo({ top: el.offsetTop - 8, behavior: smooth ? 'smooth' : 'instant' });
+  function toggle(i: number) {
+    const next = new Set(open);
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    open = next;
   }
 
-  onMount(() => {
-    go(start, false);
-  });
-
-  /** Keep the active chip in step with scrolling. */
-  function onscroll() {
-    if (!body) return;
-    let active: Section['id'] = SECTIONS[0]!.id;
-    for (const s of SECTIONS) {
-      const el = body.querySelector<HTMLElement>(`#help-${s.id}`);
-      if (el && el.offsetTop <= body.scrollTop + 40) active = s.id;
-    }
-    current = active;
-  }
+  /** Reference examples go to the scientific mode, where every function can be tried. */
+  const referenceTarget: Target = 'scientific';
 
   /** While the help is open, keys belong to it, not to the calculator behind it. */
   function onkeydowncapture(e: KeyboardEvent) {
@@ -64,13 +51,13 @@
   <li class="fn">
     <div class="sig">{f.signature}</div>
     <div class="desc">{@render text(f.description)}</div>
-    <button class="try" onclick={() => ontry('scientific', f.example)} aria-label="try {f.example}">{f.example}</button>
+    <button class="try" onclick={() => ontry(referenceTarget, f.example)} aria-label="try {f.example}">{f.example}</button>
   </li>
 {/snippet}
 
-<div class="help" role="dialog" aria-label="help">
+<div class="help" role="dialog" aria-label="help for {help.title}">
   <header>
-    <h2>Help</h2>
+    <h2><span class="dim">Help ·</span> {help.title}</h2>
     <button class="close" aria-label="close help" onclick={onclose}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -78,53 +65,64 @@
     </button>
   </header>
 
-  <nav class="topics" aria-label="help topics">
-    {#each SECTIONS as s (s.id)}
-      <button class:active={current === s.id} aria-current={current === s.id ? 'true' : undefined} onclick={() => go(s.id)}>{s.title}</button>
-    {/each}
-  </nav>
+  <div class="body">
+    <p class="intro">{@render text(help.intro)}</p>
 
-  <div class="body" bind:this={body} {onscroll}>
-    {#each SECTIONS as s (s.id)}
-      <section id="help-{s.id}">
-        <h3>{s.title}</h3>
-        {#each s.blocks as block, i (i)}
-          {#if 'p' in block}
-            <p>{@render text(block.p)}</p>
-          {:else if 'examples' in block}
-            <div class="examples">
-              {#each block.examples as line (line)}
-                <button onclick={() => ontry(block.target, line)} aria-label="try {line}">{line}</button>
+    <ul class="topics">
+      {#each help.topics as topic, i (topic.title)}
+        {@const expanded = open.has(i)}
+        <li class="topic" class:expanded>
+          <button class="head" aria-expanded={expanded} onclick={() => toggle(i)}>
+            <span class="title">{topic.title}</span>
+            <span class="summary">{@render text(topic.summary)}</span>
+            <svg class="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+
+          {#if expanded}
+            <div class="details">
+              {#each topic.details as block, j (j)}
+                {#if 'p' in block}
+                  <p>{@render text(block.p)}</p>
+                {:else if 'examples' in block}
+                  <div class="examples">
+                    {#each block.examples as line (line)}
+                      <button onclick={() => ontry(block.target, line)} aria-label="try {line}">{line}</button>
+                    {/each}
+                  </div>
+                {:else}
+                  <dl>
+                    {#each block.rows as [term, what] (term)}
+                      <dt>{@render text(term)}</dt>
+                      <dd>{@render text(what)}</dd>
+                    {/each}
+                  </dl>
+                {/if}
               {/each}
+
+              {#if topic.reference}
+                <input class="search" type="search" bind:value={filter} placeholder="search, e.g. log or round" aria-label="search functions" />
+                <ul class="fns">
+                  {#each shownFunctions as f (f.name)}{@render entry(f)}{/each}
+                </ul>
+                {#if shownConstants.length}
+                  <h4>Constants</h4>
+                  <ul class="fns">
+                    {#each shownConstants as f (f.name)}{@render entry(f)}{/each}
+                  </ul>
+                {/if}
+                {#if !shownFunctions.length && !shownConstants.length}
+                  <p class="none">Nothing found for “{filter}”.</p>
+                {/if}
+              {/if}
             </div>
-          {:else}
-            <dl>
-              {#each block.rows as [term, what] (term)}
-                <dt>{@render text(term)}</dt>
-                <dd>{@render text(what)}</dd>
-              {/each}
-            </dl>
           {/if}
-        {/each}
+        </li>
+      {/each}
+    </ul>
 
-        {#if s.id === 'reference'}
-          <input class="search" type="search" bind:value={filter} placeholder="search, e.g. log or round" aria-label="search functions" />
-          <ul class="fns">
-            {#each shownFunctions as f (f.name)}{@render entry(f)}{/each}
-          </ul>
-          {#if shownConstants.length}
-            <h4>Constants</h4>
-            <ul class="fns">
-              {#each shownConstants as f (f.name)}{@render entry(f)}{/each}
-            </ul>
-          {/if}
-          {#if !shownFunctions.length && !shownConstants.length}
-            <p class="none">Nothing found for “{filter}”.</p>
-          {/if}
-          <p class="more">The complete syntax is in <code>docs/syntax.md</code> in the source code.</p>
-        {/if}
-      </section>
-    {/each}
+    <p class="more">Tip: every tab has its own help. Open another tab and tap <b>?</b> there.</p>
   </div>
 </div>
 
@@ -151,12 +149,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 2px 4px 6px;
+    padding: 2px 4px 4px;
   }
   h2 {
     margin: 0;
     font-size: 20px;
     font-weight: 600;
+  }
+  .dim {
+    color: var(--text-faint);
+    font-weight: 500;
   }
   .close {
     width: 40px;
@@ -165,49 +167,74 @@
     color: var(--text-dim);
   }
 
-  .topics {
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    overflow-x: auto;
-    background: var(--surface);
-    border-radius: 14px;
-  }
-  .topics button {
-    flex: 1 0 auto;
-    padding: 7px 6px;
-    border-radius: 10px;
-    font-size: 12.5px;
-    color: var(--text-dim);
-  }
-  .topics button.active {
-    background: var(--surface-raised);
-    color: var(--text);
-  }
-
   .body {
-    position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 4px 4px 40vh;
+    padding: 0 2px 24px;
     font-size: 15px;
     line-height: 1.5;
     color: var(--text-dim);
   }
-  h3 {
-    margin: 22px 0 6px;
-    font-size: 17px;
-    font-weight: 600;
+  .intro {
+    margin: 0 4px 12px;
     color: var(--text);
   }
+
+  .topics {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .topic {
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1px 8px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 14px;
+    text-align: left;
+  }
+  .head:active {
+    background: var(--surface-raised);
+  }
+  .title {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .summary {
+    grid-column: 1;
+    font-size: 14px;
+  }
+  .chevron {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    color: var(--text-faint);
+    transition: transform 150ms ease;
+  }
+  .expanded .chevron {
+    transform: rotate(90deg);
+  }
+  .details {
+    padding: 0 12px 10px;
+    border-top: 1px solid var(--border);
+  }
+
   h4 {
-    margin: 16px 0 4px;
+    margin: 14px 0 4px;
     font-size: 15px;
     color: var(--text);
   }
   p {
-    margin: 6px 0;
+    margin: 8px 0;
   }
   b {
     color: var(--text);
@@ -225,11 +252,11 @@
   .examples {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    margin: 8px 0 10px;
-    padding: 6px;
-    border-radius: 12px;
-    background: var(--surface);
+    gap: 2px;
+    margin: 8px 0;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--bg);
   }
   .examples button,
   .try {
@@ -252,9 +279,9 @@
 
   dl {
     display: grid;
-    grid-template-columns: minmax(80px, max-content) 1fr;
+    grid-template-columns: minmax(70px, max-content) 1fr;
     gap: 6px 12px;
-    margin: 8px 0;
+    margin: 10px 0;
   }
   dt {
     color: var(--text);
@@ -269,7 +296,7 @@
     padding: 9px 12px;
     border-radius: 12px;
     border: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--bg);
     color: var(--text);
     font: inherit;
     outline: none;
@@ -301,11 +328,14 @@
     grid-row: 1 / span 2;
     align-self: center;
     font-size: 13px;
-    background: var(--surface);
+    background: var(--bg);
   }
   .none,
   .more {
     font-size: 13px;
     color: var(--text-faint);
+  }
+  .more {
+    margin: 16px 4px 0;
   }
 </style>
