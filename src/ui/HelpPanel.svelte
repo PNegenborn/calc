@@ -9,8 +9,21 @@
     ontry: (target: Target, line: string) => void;
   } = $props();
 
-  const help = $derived(HELP[mode]);
+  const MODES: Mode[] = ['simple', 'scientific', 'programmer', 'graph'];
+
+  /** The tab shown in the help; starts at the mode you are in. */
+  // svelte-ignore state_referenced_locally
+  let shown = $state<Mode>(mode);
+  const help = $derived(HELP[shown]);
   let open = $state(new Set<number>());
+  let body: HTMLElement | undefined = $state();
+
+  function show(m: Mode) {
+    shown = m;
+    open = new Set();
+    filter = '';
+    body?.scrollTo({ top: 0 });
+  }
   let filter = $state('');
 
   const shownFunctions = $derived(match(FUNCTIONS, filter));
@@ -57,7 +70,7 @@
 
 <div class="help" role="dialog" aria-label="help for {help.title}">
   <header>
-    <h2><span class="dim">Help ·</span> {help.title}</h2>
+    <h2>Help</h2>
     <button class="close" aria-label="close help" onclick={onclose}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -65,7 +78,13 @@
     </button>
   </header>
 
-  <div class="body">
+  <nav class="tabs" aria-label="help for">
+    {#each MODES as m (m)}
+      <button class:active={shown === m} aria-current={shown === m ? 'page' : undefined} onclick={() => show(m)}>{HELP[m].title}</button>
+    {/each}
+  </nav>
+
+  <div class="body" bind:this={body}>
     <p class="intro">{@render text(help.intro)}</p>
 
     <ul class="topics">
@@ -122,7 +141,6 @@
       {/each}
     </ul>
 
-    <p class="more">Tip: every tab has its own help. Open another tab and tap <b>?</b> there.</p>
   </div>
 </div>
 
@@ -156,9 +174,24 @@
     font-size: 20px;
     font-weight: 600;
   }
-  .dim {
-    color: var(--text-faint);
-    font-weight: 500;
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+    padding: 4px;
+    background: var(--surface);
+    border-radius: 14px;
+  }
+  .tabs button {
+    flex: 1;
+    padding: 8px 4px;
+    border-radius: 10px;
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+  .tabs button.active {
+    background: var(--surface-raised);
+    color: var(--text);
   }
   .close {
     width: 40px;
@@ -330,12 +363,8 @@
     font-size: 13px;
     background: var(--bg);
   }
-  .none,
-  .more {
+  .none {
     font-size: 13px;
     color: var(--text-faint);
-  }
-  .more {
-    margin: 16px 4px 0;
   }
 </style>
