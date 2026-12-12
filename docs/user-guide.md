@@ -12,7 +12,7 @@ It has four tabs:
 | **Programmer** | integers in hex, decimal, octal and binary, bit operations, and how decimals are stored as floats |
 | **Graph** | plotting functions and sequences, with sliders, zoom and analysis |
 
-The **?** at the top right opens the help for the tab you are in. Its tabs at the
+The **⚙** at the top right opens the [settings](#settings); the **?** opens the help for the tab you are in. Its tabs at the
 top switch to the help of the other modes; examples in the help can be tapped to
 try them.
 
@@ -311,10 +311,31 @@ is no point.
   line) and the other way round. The exact value is used, also for complex numbers.
 - **Long press** (or right click) a result to copy it to the clipboard.
 
-## Light or dark
+## Settings
 
-Open the help (**?**) and use the **☀ Light / ☾ Dark** button at the top. The
-choice is kept.
+The **⚙** button opens the settings. They count for every tab and are kept.
+
+| Setting | Choices |
+|---|---|
+| **Colours** | System (follows the dark or light mode of your device), Dark, Light, Ocean, Forest, Sunset, Paper, High contrast |
+| **Digits shown** | 6 to 15. The calculator always works with 40 digits; this is only what you see. Whole numbers up to 21 digits are always shown in full. |
+| **Notation** | Normal (`1234567.891`, scientific only for very large or small numbers), Scientific (`1.234567891e6`), Engineering (powers of ten in steps of 3: `1.234567891e6`, `123.456e-6`) |
+| **Group thousands** | `1 234 567` |
+| **Decimal comma** | results as `3,14`. In formulas you still type a point, because the comma separates arguments (`max(1, 2)`). In Simple the point key shows a comma. |
+| **Complex numbers** | as `3 + 4i` or as length∠angle `5∠53.13°` (the angle in the angle mode of the notebook) |
+| **Angle mode of a new notebook** | DEG, RAD or GRAD |
+| **Vibrate on key press** | on or off |
+
+A row of examples at the top shows how results will look. **Reset** puts the
+number and calculator settings back; the colours stay.
+
+**Your data**
+
+- **Save a backup** downloads a file with everything calc keeps: the notebook,
+  the graphs, the history and the settings.
+- **Restore a backup** reads such a file back, for example on a new phone.
+  What is on the device now is replaced.
+- **Clear everything** (tap twice) removes all of it.
 
 ## Where to find more
 

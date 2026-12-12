@@ -7,7 +7,7 @@ A calculator that runs as a web app and can be installed as an app (PWA), offlin
 - **Programmer**: integers from 8 to 128 bit in HEX/DEC/OCT/BIN, a bit panel, logic operations and shifts, plus an IEEE-754 view for 16, 32 and 64 bit floats.
 - **Graph**: plot functions, sliders for variables, sequences as points, cobweb and bifurcation diagrams; pan, zoom, stretch the axes, trace, and mark zeros, extrema and crossings.
 
-The **?** button opens help per mode, with a reference of all functions and examples you can tap to try. Dark and light theme.
+The **?** button opens help per mode, with a reference of all functions and examples you can tap to try. The **⚙** button opens the settings: eight colour themes, digits, notation, grouping, decimal comma, polar complex numbers, and backups of your data.
 
 It calculates with decimals (40 digits) instead of floats, so `0.1 + 0.2 = 0.3`.
 

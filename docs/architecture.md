@@ -239,11 +239,23 @@ The help is data: per tab a list of topics with a one-line summary and details
 the function table of the engine; a test fails when a function has no help text,
 and every example in the help is actually evaluated in the tests.
 
-### Theme
+### Settings and themes
 
-`theme.css` defines all colours as CSS variables; the light theme overrides them
-under `:root[data-theme='light']`. `theme.ts` applies the stored choice before
-the first paint. The canvas reads its colours from the same variables.
+- `settings.ts` keeps the settings (`calc.settings`), repairs invalid stored
+  values, and announces every change with a `calc-settings` event. Its `display`
+  flag says whether numbers look different; the open tab then formats its results
+  again (`restyle()` on the notebook, the graph and Simple).
+- `display.ts` turns the settings into `FormatOptions` for `formatValue` in the
+  engine: significant digits, notation (normal, scientific, engineering),
+  grouping, decimal comma, polar form. Only what is *shown* changes: results are
+  kept as exact values, and the input language always uses a decimal point.
+- `theme.css` defines all colours as CSS variables. The default is the dark theme;
+  every other theme overrides the variables under `:root[data-theme='…']` (Paper
+  builds on Light). `theme.ts` lists the themes, applies the choice before the
+  first paint, and follows the device for *System*. The canvas reads its colours
+  from the same variables.
+- `SettingsPanel.svelte` shows the settings, a row of example results, and
+  backups: a JSON file with every `calc.*` key, read back with a reload.
 
 ### Sharing between tabs (`shared.ts`)
 
@@ -264,7 +276,7 @@ Everything is kept in `localStorage`, on the device only:
 | `calc.graph` | Graph lines, slider ranges, angle mode, view |
 | `calc.graph.marks` | zeros/extrema marks on or off |
 | `calc.last` | the last result, offered to the other tab |
-| `calc.theme` | dark or light |
+| `calc.settings` | the settings: theme, digits, notation, grouping, decimal comma, polar form, vibration, angle mode for a new notebook |
 
 ---
 

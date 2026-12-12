@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { decimalMark } from './display';
+  import { getSettings } from './settings';
   import { work } from '../core/float';
   import type { Drawable, View } from './graph';
   import {
@@ -43,6 +45,11 @@
     COLORS.warn = v('--plot-warn');
   }
 
+  /** A number on the plot, with the decimal comma when chosen. */
+  const num = (x: number) => decimalMark(formatValue(x));
+  /** Between the two numbers of a point: "; " when the comma is the decimal mark. */
+  const PAIR = () => (getSettings().comma ? '; ' : ', ');
+
   onMount(() => {
     const ro = new ResizeObserver(() => {
       if (!box) return;
@@ -76,7 +83,11 @@
   $effect(() => {
     const repaint = () => retry++;
     window.addEventListener('calc-theme', repaint);
-    return () => window.removeEventListener('calc-theme', repaint);
+    window.addEventListener('calc-settings', repaint); // the decimal comma
+    return () => {
+      window.removeEventListener('calc-theme', repaint);
+      window.removeEventListener('calc-settings', repaint);
+    };
   });
 
   // Redraw whenever something visible changes
@@ -168,7 +179,7 @@
         g.stroke();
       }
       // The coordinates, unless another label is already there
-      const text = f.kind === 'root' ? `x = ${formatValue(f.x)}` : `(${formatValue(f.x)}, ${formatValue(f.y)})`;
+      const text = f.kind === 'root' ? `x = ${num(f.x)}` : `(${num(f.x)}${PAIR()}${num(f.y)})`;
       const w = g.measureText(text).width;
       const lx = Math.min(Math.max(px - w / 2, 4), s.width - w - 4);
       // Above the dot (below for a minimum); if that covers another label, the other side
@@ -257,7 +268,7 @@
       if (Math.abs(y) < gy.major / 2) continue;
       const py = toPy(y, v, s);
       if (py < 8 || py > s.height - 8) continue;
-      yTicks.push({ text: formatTick(y, gy.major), py });
+      yTicks.push({ text: decimalMark(formatTick(y, gy.major)), py });
     }
     const yWidth = Math.max(0, ...yTicks.map((t) => g.measureText(t.text).width));
     yLabelWidth = yWidth;
@@ -266,7 +277,7 @@
     g.textBaseline = 'top';
     for (let x = Math.ceil(xmin / gx.major) * gx.major; x <= xmax; x += gx.major) {
       if (Math.abs(x) < gx.major / 2) continue;
-      const text = formatTick(x, gx.major);
+      const text = decimalMark(formatTick(x, gx.major));
       const px = toPx(x, v, s);
       const half = g.measureText(text).width / 2;
       if (px - half < 2 || px + half > s.width - 2) continue;
@@ -395,7 +406,7 @@
         y = d.map(x);
         label = 'next';
       }
-      rows.push({ color: d.color, text: `${label} = ${formatValue(y)}` });
+      rows.push({ color: d.color, text: `${label} = ${num(y)}` });
       if (Number.isFinite(y)) {
         g.fillStyle = d.color;
         g.beginPath();
@@ -410,7 +421,7 @@
     g.font = '12px system-ui, sans-serif';
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    const header = `x = ${formatValue(x)}`;
+    const header = `x = ${num(x)}`;
     const width = Math.max(g.measureText(header).width, ...rows.map((r) => g.measureText(r.text).width)) + 30;
     const height = 22 + rows.length * 18;
     g.fillStyle = COLORS.panel;

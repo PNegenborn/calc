@@ -159,6 +159,11 @@ export class Graph {
     this.recompute();
   }
 
+  /** Show the values again (after the number settings changed). */
+  restyle(): void {
+    this.recompute();
+  }
+
   setAngle(mode: AngleMode): void {
     this.angleMode = mode;
     this.recompute();
@@ -228,7 +233,7 @@ export class Graph {
           const value = engine.evaluate(p.expr);
           const y = toNumber(value);
           this.draw(entry, { kind: 'curve', id: entry.id, color: entry.color, f: () => y });
-          const note = Number.isNaN(y) && !isReal(value) ? `y = ${show(value)}: complex, not on the graph` : `y = ${show(value)}`;
+          const note = Number.isNaN(y) && !isReal(value) ? `y = ${show(value, this.angleMode)}: complex, not on the graph` : `y = ${show(value, this.angleMode)}`;
           return { ...base, kind: 'curve', note };
         }
         if (p.kind === 'function') {
@@ -298,10 +303,10 @@ export class Graph {
         const r = engine.exec(s);
         if (r.kind !== 'assigned') return { kind: 'definition' as const };
         if (r.mode === 'formula') {
-          return { kind: 'definition' as const, note: r.value ? `${r.name} = ${show(r.value)}` : `${r.name} := …` };
+          return { kind: 'definition' as const, note: r.value ? `${r.name} = ${show(r.value, engine.angle)}` : `${r.name} := …` };
         }
         const value = toNumber(r.value!);
-        if (!Number.isFinite(value)) return { kind: 'definition' as const, note: `${r.name} = ${show(r.value!)}` };
+        if (!Number.isFinite(value)) return { kind: 'definition' as const, note: `${r.name} = ${show(r.value!, engine.angle)}` };
         const [min, max] = entry.min !== undefined && entry.max !== undefined ? [entry.min, entry.max] : defaultRange(value);
         return {
           kind: 'definition' as const, // shown as a slider by the view below

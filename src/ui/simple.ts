@@ -1,6 +1,6 @@
 import { CalcEvalError, CalcSyntaxError } from '../core/errors';
 import { Engine } from '../core/evaluator';
-import { formatValue } from '../core/format';
+import { decimalMark, show } from './display';
 import { parseExpression } from '../core/parser';
 import { type Value, decode, encode } from '../core/value';
 
@@ -40,8 +40,7 @@ const isOp = (c: string | undefined): boolean => c !== undefined && OPS.includes
 /** The operand at the end of the input: a number being typed, or a reference #n. */
 const TRAILING_OPERAND = /(#\d+|[\d.]+)$/;
 
-/** Display form of a number: − instead of -, so it matches the keys. */
-const show = (v: Value): string => formatValue(v).replace(/^-/, '−');
+
 
 /**
  * The "simple" calculator: classic behaviour on top of the engine.
@@ -115,6 +114,11 @@ export class SimpleCalc {
     this.error = undefined;
     this.finished = undefined;
     this.input = `#${n}`;
+  }
+
+  /** Show the results again (after the number settings changed). */
+  restyle(): void {
+    for (const e of this.entries) e.result = show(e.value);
   }
 
   clearHistory(): void {
@@ -285,7 +289,7 @@ export class SimpleCalc {
 
   /** Input as shown: references replaced by their value, spaces around binary operators. */
   private display(input: string): string {
-    return input
+    return decimalMark(input, true)
       .replace(/#(\d+)/g, (_, n: string, offset: number) => {
         const v = this.entries.find((e) => e.n === Number(n))?.value;
         if (!v) return `#${n}`;
@@ -293,7 +297,7 @@ export class SimpleCalc {
         // A negative value after an operator gets parentheses: 5 × (−3)
         return text.startsWith('−') && offset > 0 ? `(${text})` : text;
       })
-      .replace(/(?<=[\d)%.])([+−×÷])/g, ' $1 ')
+      .replace(/(?<=[\d)%.,])([+−×÷])/g, ' $1 ')
       .trimEnd();
   }
 }

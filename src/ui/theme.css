@@ -49,8 +49,9 @@
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* The light theme (a choice in the help panel) */
-:root[data-theme='light'] {
+/* The light themes (chosen in the settings); Paper builds on Light */
+:root[data-theme='light'],
+:root[data-theme='paper'] {
   color-scheme: light;
 
   --bg: #eef0f4;
@@ -92,6 +93,132 @@
   --mantissa-dim: #7d98c9;
   --mantissa: #2a5fc9;
   --mantissa-bg: rgba(42, 95, 201, 0.12);
+}
+
+/* Dark colour themes: they build on the default dark colours */
+:root[data-theme='ocean'] {
+  --bg: #0a1420;
+  --surface: #0f1c2c;
+  --surface-raised: #162638;
+  --border: #1e3248;
+  --text: #e8f3fb;
+  --text-dim: #85a2ba;
+  --text-faint: #56708a;
+  --key: #13243a;
+  --key-active: #1d3450;
+  --key-fn: #0f1e30;
+  --key-fn-text: #b9d3e6;
+  --key-op: #0f3346;
+  --key-op-active: #154460;
+  --key-op-text: #6fd0f5;
+  --key-eq: #1fa3d9;
+  --key-eq-active: #3ab6e8;
+  --accent: #6fd0f5;
+  --overlay: rgba(19, 36, 58, 0.92);
+  --panel: rgba(10, 20, 32, 0.92);
+  --plot-panel: rgba(10, 20, 32, 0.85);
+}
+
+:root[data-theme='forest'] {
+  --bg: #0d1410;
+  --surface: #131d17;
+  --surface-raised: #1a271f;
+  --border: #243429;
+  --text: #ecf5ee;
+  --text-dim: #8fa697;
+  --text-faint: #5e7366;
+  --key: #18241c;
+  --key-active: #233429;
+  --key-fn: #141e17;
+  --key-fn-text: #c2d6c8;
+  --key-op: #163322;
+  --key-op-active: #1e442d;
+  --key-op-text: #7fdca2;
+  --key-eq: #2fae62;
+  --key-eq-active: #3fc274;
+  --accent: #7fdca2;
+  --overlay: rgba(24, 36, 28, 0.92);
+  --panel: rgba(13, 20, 16, 0.92);
+  --plot-panel: rgba(13, 20, 16, 0.85);
+}
+
+:root[data-theme='sunset'] {
+  --bg: #160f17;
+  --surface: #1e1520;
+  --surface-raised: #281c2a;
+  --border: #36263a;
+  --text: #fbeff2;
+  --text-dim: #b399a6;
+  --text-faint: #7d6571;
+  --key: #271a28;
+  --key-active: #362538;
+  --key-fn: #1f1621;
+  --key-fn-text: #dcc4cf;
+  --key-op: #3a1f22;
+  --key-op-active: #4c282b;
+  --key-op-text: #ffa77f;
+  --key-eq: #f0703c;
+  --key-eq-active: #ff8a58;
+  --accent: #ffa77f;
+  --overlay: rgba(39, 26, 40, 0.92);
+  --panel: rgba(22, 15, 23, 0.92);
+  --plot-panel: rgba(22, 15, 23, 0.85);
+}
+
+/* Paper: a warm light theme */
+:root[data-theme='paper'] {
+  --bg: #f3ecdf;
+  --surface: #fffaf1;
+  --surface-raised: #ebe2d2;
+  --border: #dccfb9;
+  --text: #2b2117;
+  --text-dim: #6b5b49;
+  --text-faint: #9c8a74;
+  --key: #fffaf1;
+  --key-active: #ebe1cf;
+  --key-fn: #efe6d6;
+  --key-fn-text: #4a3c2d;
+  --key-op: #f6e2cc;
+  --key-op-active: #efd2b2;
+  --key-op-text: #9a4f12;
+  --key-eq: #b5651d;
+  --key-eq-active: #9c5516;
+  --accent: #9a4f12;
+  --overlay: rgba(255, 250, 241, 0.94);
+  --panel: rgba(255, 250, 241, 0.96);
+  --plot-panel: rgba(255, 250, 241, 0.92);
+}
+
+/* High contrast: black, white and yellow, for bright sunlight or weaker eyes */
+:root[data-theme='contrast'] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-raised: #1c1c1c;
+  --border: #6b6b6b;
+  --text: #ffffff;
+  --text-dim: #e0e0e0;
+  --text-faint: #b0b0b0;
+  --danger: #ff6b6b;
+  --key: #141414;
+  --key-active: #333333;
+  --key-fn: #000000;
+  --key-fn-text: #ffffff;
+  --key-op: #000000;
+  --key-op-active: #2a2600;
+  --key-op-text: #ffd400;
+  --key-eq: #ffd400;
+  --key-eq-active: #ffe14d;
+  --key-eq-text: #000000;
+  --accent: #ffd400;
+  --overlay: rgba(20, 20, 20, 0.96);
+  --panel: rgba(0, 0, 0, 0.94);
+  --plot-major: rgba(255, 255, 255, 0.18);
+  --plot-axis: rgba(255, 255, 255, 0.75);
+  --plot-panel: rgba(0, 0, 0, 0.9);
+}
+:where(:root[data-theme='contrast']) button.key {
+  /* keys get a visible edge (low priority: a component's own shadow wins) */
+  box-shadow: inset 0 0 0 1px #4d4d4d;
 }
 
 *,

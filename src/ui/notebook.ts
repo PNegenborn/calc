@@ -1,9 +1,10 @@
 import { CalcEvalError, CalcSyntaxError } from '../core/errors';
 import { Engine } from '../core/evaluator';
-import { formatValue } from '../core/format';
 import type { AngleMode } from '../core/functions';
 import { parseStatement } from '../core/parser';
 import type { Value } from '../core/value';
+import { show } from './display';
+import { getSettings } from './settings';
 
 export interface Cell {
   /** Stable number: #id refers to this cell, also after other cells are removed. */
@@ -24,8 +25,7 @@ export interface NotebookState {
   angle: AngleMode;
 }
 
-/** Display form of a value: − instead of -. */
-export const show = (v: Value): string => formatValue(v).replace(/^-/, '−');
+export { show } from './display';
 
 /**
  * The notebook behind the scientific mode: a list of cells that is evaluated
@@ -42,7 +42,7 @@ export class Notebook {
   constructor(state?: NotebookState) {
     this.cells = state?.cells.map((c) => ({ ...c })) ?? [];
     this.nextId = state?.nextId ?? (this.cells.at(-1)?.id ?? 0) + 1;
-    this.angleMode = state?.angle ?? 'deg';
+    this.angleMode = state?.angle ?? getSettings().angle;
     this.recompute();
   }
 
@@ -84,6 +84,11 @@ export class Notebook {
     this.recompute();
   }
 
+  /** Show the results again (after the number settings changed). */
+  restyle(): void {
+    this.recompute();
+  }
+
   setAngle(mode: AngleMode): void {
     this.angleMode = mode;
     this.recompute();
@@ -102,9 +107,9 @@ export class Notebook {
       const s = parseStatement(closeParens(source));
       if (s.type === 'expr') {
         if (s.expr.type === 'num') return '';
-        return show(this.engineAtEnd.evaluate(s.expr));
+        return show(this.engineAtEnd.evaluate(s.expr), this.angleMode);
       }
-      if (s.type === 'assign' && s.mode === 'value') return show(this.engineAtEnd.evaluate(s.expr));
+      if (s.type === 'assign' && s.mode === 'value') return show(this.engineAtEnd.evaluate(s.expr), this.angleMode);
       return '';
     } catch {
       return '';
@@ -135,12 +140,12 @@ export class Notebook {
             return { ...cell, kind: 'empty', result: '' };
           case 'value':
             values.set(cell.id, r.value);
-            return { ...cell, kind: 'value', result: show(r.value) };
+            return { ...cell, kind: 'value', result: show(r.value, this.angleMode) };
           case 'assigned':
             if (r.value) values.set(cell.id, r.value);
             return {
               ...cell, kind: 'assigned',
-              result: r.value ? `${r.name} = ${show(r.value)}` : `${r.name} := …`,
+              result: r.value ? `${r.name} = ${show(r.value, this.angleMode)}` : `${r.name} := …`,
             };
           case 'defined':
             return { ...cell, kind: 'defined', result: 'defined' };

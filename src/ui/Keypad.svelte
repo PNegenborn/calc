@@ -1,5 +1,6 @@
 <script lang="ts" generics="K extends string">
   import type { KeyDef } from './keypads';
+  import { getSettings } from './settings';
 
   let { keys, columns = 4, compact = false, onpress }: {
     keys: KeyDef<K>[];
@@ -10,7 +11,7 @@
   } = $props();
 
   function press(k: KeyDef<K>) {
-    navigator.vibrate?.(8); // short tick on Android; ignored elsewhere
+    if (getSettings().vibrate) navigator.vibrate?.(8); // short tick on Android; ignored elsewhere
     onpress(k.key);
   }
 </script>

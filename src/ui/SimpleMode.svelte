@@ -4,6 +4,7 @@
   import { decode } from '../core/value';
   import { type Shared, TAB_NAME, consume, copyResult, fromOtherTab, publish } from './shared';
   import { type SimpleKey, type SimpleState, SimpleCalc } from './simple';
+  import { getSettings } from './settings';
 
   const STORAGE_KEY = 'calc.simple';
 
@@ -20,6 +21,22 @@
   let historyOpen = $state(false);
   /** A newer result from the scientific tab, offered to calculate with. */
   let offered = $state<Shared | undefined>(fromOtherTab('simple'));
+
+  /** With the decimal comma, the point key shows a comma (it still types the same). */
+  let comma = $state(getSettings().comma);
+  const keypad = $derived(comma ? SIMPLE_KEYPAD.map((k) => (k.key === '.' ? { ...k, label: ',', aria: 'decimal comma' } : k)) : SIMPLE_KEYPAD);
+
+  // The number settings changed: show the results the new way
+  $effect(() => {
+    const restyle = (e: Event) => {
+      if (!(e as CustomEvent<{ display: boolean }>).detail?.display) return;
+      comma = getSettings().comma;
+      calc.restyle();
+      update();
+    };
+    window.addEventListener('calc-settings', restyle);
+    return () => window.removeEventListener('calc-settings', restyle);
+  });
 
   /** Show the new state and keep it for the next visit. */
   function update() {
@@ -126,7 +143,7 @@
   </section>
 
   <section class="keys">
-    <Keypad keys={SIMPLE_KEYPAD} onpress={press} />
+    <Keypad keys={keypad} onpress={press} />
   </section>
 
   {#if historyOpen}

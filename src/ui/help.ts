@@ -165,6 +165,23 @@ export const HELP: Record<Mode, ModeHelp> = {
         ],
       },
       {
+        title: 'Settings',
+        summary: 'The ⚙ button: colours, how numbers look, vibration, your data.',
+        details: [
+          { p: 'The ⚙ next to ? opens the settings. They count for every tab.' },
+          { rows: [
+            ['Colours', 'eight themes, among them System (follows your phone), Paper and High contrast'],
+            ['Digits shown', '6 to 15; the calculator always works with 40 digits'],
+            ['Notation', 'normal, scientific (1.23e4) or engineering (12.3e3)'],
+            ['Group thousands', '1 234 567'],
+            ['Decimal comma', '3,14 in results; in formulas you still type a point'],
+            ['Complex numbers', 'as a + bi or as length∠angle'],
+            ['Vibrate', 'a short tick on every key'],
+            ['Your data', 'save or restore a backup, or clear everything'],
+          ] },
+        ],
+      },
+      {
         title: 'Keyboard on a PC',
         summary: 'Type digits and `+ - * /`, then Enter.',
         details: [
@@ -255,6 +272,23 @@ export const HELP: Record<Mode, ModeHelp> = {
           ] },
           { p: 'sin, cos, tan and their inverses only take complex numbers in **RAD** mode (asin(2) too, as its answer is complex). Comparing with `<` or `>`, `mod`, `floor` and `x!` do not work with complex numbers; `==` does.' },
           { p: 'The Graph tab draws real values only: where a formula is complex, there is no point.' },
+        ],
+      },
+      {
+        title: 'Settings',
+        summary: 'The ⚙ button: colours, how numbers look, vibration, your data.',
+        details: [
+          { p: 'The ⚙ next to ? opens the settings. They count for every tab. Results in the notebook are shown again at once.' },
+          { rows: [
+            ['Colours', 'eight themes, among them System (follows your phone), Paper and High contrast'],
+            ['Digits shown', '6 to 15; the calculator always works with 40 digits'],
+            ['Notation', 'normal, scientific (1.23e4) or engineering (12.3e3)'],
+            ['Group thousands', '1 234 567'],
+            ['Decimal comma', '3,14 in results; in formulas you still type a point'],
+            ['Complex numbers', 'as a + bi or as length∠angle'],
+            ['Vibrate', 'a short tick on every key'],
+            ['Your data', 'save or restore a backup, or clear everything'],
+          ] },
         ],
       },
       {

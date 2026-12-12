@@ -2,7 +2,7 @@
  * What the tabs share: the last result (to carry it from one tab to another),
  * copying to the clipboard, and short messages ("Copied").
  */
-import { formatValue } from '../core/format';
+import { show } from './display';
 import { type Value, decode, encode, parts } from '../core/value';
 
 export type Source = 'simple' | 'scientific';
@@ -20,7 +20,7 @@ const KEY = 'calc.last';
 
 /** Remember a result as the latest one of all tabs. */
 export function publish(from: Source, value: Value): void {
-  const shared: Shared = { from, value: encode(value), result: formatValue(value).replace(/^-/, '−'), at: Date.now() };
+  const shared: Shared = { from, value: encode(value), result: show(value), at: Date.now() };
   try {
     localStorage.setItem(KEY, JSON.stringify(shared));
   } catch {

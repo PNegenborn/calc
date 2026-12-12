@@ -44,6 +44,18 @@
 
   const EXAMPLES = ['k = 2.5', 'f(x) = k x² + 1', 'f(3)', 'a(0) = 1', 'a(n) = 0.5a(n−1) + 2', 'a(20)', 'sum(k, 1, 100, k²)'];
 
+  // The number settings changed: show the results the new way
+  $effect(() => {
+    const restyle = (e: Event) => {
+      if (!(e as CustomEvent<{ display: boolean }>).detail?.display) return;
+      nb.restyle();
+      saveAndShow();
+      preview = nb.preview(ed.text);
+    };
+    window.addEventListener('calc-settings', restyle);
+    return () => window.removeEventListener('calc-settings', restyle);
+  });
+
   function saveAndShow() {
     views = nb.views;
     angle = nb.angle;

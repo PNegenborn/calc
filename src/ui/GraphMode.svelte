@@ -73,6 +73,17 @@
     refresh();
   }
 
+  // The number settings changed: show the results the new way
+  $effect(() => {
+    const restyle = (e: Event) => {
+      if (!(e as CustomEvent<{ display: boolean }>).detail?.display) return;
+      graph.restyle();
+      refresh();
+    };
+    window.addEventListener('calc-settings', restyle);
+    return () => window.removeEventListener('calc-settings', restyle);
+  });
+
   function refresh() {
     views = graph.views;
     drawables = graph.drawables;
