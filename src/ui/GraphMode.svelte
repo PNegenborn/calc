@@ -3,6 +3,7 @@
   import { type EntryView, Graph, type GraphState, type View } from './graph';
   import type { NotebookState } from './notebook';
   import PlotCanvas from './PlotCanvas.svelte';
+  import { work } from '../core/float';
   import { bifurcationBounds, upgradeView, viewFromBounds } from './plotmath';
 
   let { incoming, ontaken }: { incoming?: string; ontaken?: () => void } = $props();
@@ -48,7 +49,9 @@
     const d = graph.drawables.find((x) => x.id === v.id);
     const slider = graph.views.find((x) => x.slider?.name === v.param)?.slider;
     if (d?.kind === 'bifurcation' && slider && plotWidth > 0) {
+      work.begin(500);
       const b = bifurcationBounds(d, slider.min, slider.max);
+      work.end();
       if (b) view = viewFromBounds(b, { width: plotWidth, height: plotHeight });
     }
     refresh();

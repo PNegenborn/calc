@@ -25,6 +25,42 @@ type Compiled = (env: Env) => number;
 /** Thrown at runtime when user recursion gets too deep; turned into NaN. */
 class TooDeep extends Error {}
 
+/**
+ * A time limit for drawing. Recursive functions and long sums can take seconds per
+ * point; drawing would then freeze the screen. Between begin() and end() every
+ * function call and every sum step counts, and once the time is up the rest of the
+ * points give NaN at once (end() then reports that the picture is incomplete).
+ */
+export const work = {
+  steps: 0,
+  deadline: Infinity,
+  out: false,
+  begin(ms: number): void {
+    this.steps = 0;
+    this.deadline = performance.now() + ms;
+    this.out = false;
+  },
+  /** True when the time ran out since begin(). */
+  end(): boolean {
+    this.deadline = Infinity;
+    return this.out;
+  },
+};
+
+class OutOfTime extends Error {}
+
+/** Sequence terms computed at a time before looking at the clock. */
+const CLIMB = 2000;
+
+/** Count one step of work; look at the clock now and then. */
+function step(): void {
+  if (work.out) throw new OutOfTime();
+  if ((++work.steps & 1023) === 0 && performance.now() > work.deadline) {
+    work.out = true;
+    throw new OutOfTime();
+  }
+}
+
 const TO_RAD: Record<AngleMode, number> = { deg: Math.PI / 180, rad: 1, grad: Math.PI / 200 };
 
 /** Gamma function for numbers: Stirling series after shifting x up to ≥ 10. */
@@ -148,11 +184,13 @@ export class FloatCompiler {
     const locals = new Map(params.map((p, i) => [p, i]));
     const code = this.expr(expr, locals, options);
     return (...args: number[]) => {
+      if (work.out) return NaN;
       this.depth = 0;
       try {
+        step();
         return code(args);
       } catch (e) {
-        if (e instanceof TooDeep || e instanceof CalcEvalError) return NaN;
+        if (e instanceof TooDeep || e instanceof CalcEvalError || e instanceof OutOfTime) return NaN;
         throw e;
       }
     };
@@ -164,11 +202,13 @@ export class FloatCompiler {
     if (!f) return undefined;
     const call = this.user(f);
     return (...args: number[]) => {
+      if (work.out) return NaN;
       this.depth = 0;
       try {
+        step();
         return call(args);
       } catch (e) {
-        if (e instanceof TooDeep || e instanceof CalcEvalError) return NaN;
+        if (e instanceof TooDeep || e instanceof CalcEvalError || e instanceof OutOfTime) return NaN;
         throw e;
       }
     };
@@ -325,6 +365,7 @@ export class FloatCompiler {
       const local = env.slice();
       let acc = isSum ? 0 : 1;
       for (let k = a; k <= b; k++) {
+        step();
         local[slot] = k;
         const t = body(local);
         acc = isSum ? acc + t : acc * t;
@@ -343,8 +384,7 @@ export class FloatCompiler {
     if (isSequence) {
       // Sequences: the exact engine computes the terms (memoized), we cache numbers
       const cache = new Map<string, number>();
-      const fn = (args: number[]) => {
-        if (!args.every(isInt)) return NaN;
+      const exact = (args: number[]): number => {
         const key = args.join(',');
         const hit = cache.get(key);
         if (hit !== undefined) return hit;
@@ -360,6 +400,26 @@ export class FloatCompiler {
         cache.set(key, v);
         return v;
       };
+      // A far term needs all terms before it. Climb in steps and look at the clock in
+      // between, so drawing stays responsive; the next picture goes on from there.
+      let reached = Math.min(...[...f.cases.values()].flatMap((c) => c.params.flatMap((p) => (p.kind === 'literal' ? [p.value] : []))));
+      const fn = (args: number[]) => {
+        if (!args.every(isInt)) return NaN;
+        const hit = cache.get(args.join(','));
+        if (hit !== undefined) return hit;
+        if (work.out) return NaN;
+        const n = args[0]!;
+        while (args.length === 1 && n - reached > CLIMB) {
+          reached += CLIMB;
+          exact([reached]);
+          if (performance.now() > work.deadline) {
+            work.out = true;
+            return NaN;
+          }
+        }
+        if (args.length === 1) reached = Math.max(reached, n);
+        return exact(args);
+      };
       this.userFns.set(f.name, fn);
       return fn;
     }
@@ -368,6 +428,7 @@ export class FloatCompiler {
     const c = [...f.cases.values()][0]!;
     let body: Compiled | undefined;
     const fn = (args: number[]) => {
+      step();
       if (++this.depth > MAX_DEPTH) throw new TooDeep();
       try {
         const env = c.params.map((p, i) => (p.kind === 'var' ? args[i]! - p.offset : args[i]!));

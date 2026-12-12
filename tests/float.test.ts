@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Engine } from '../src/core/evaluator';
-import { FloatCompiler, gammaFloat } from '../src/core/float';
+import { FloatCompiler, gammaFloat, work } from '../src/core/float';
 import { gamma } from '../src/core/gamma';
 import { parseExpression } from '../src/core/parser';
 import { D } from '../src/core/value';
+import { Graph } from '../src/ui/graph';
 
 function setup(lines: string[] = [], angle: 'deg' | 'rad' = 'rad') {
   const engine = new Engine();
@@ -88,5 +89,61 @@ describe('gamma for numbers', () => {
       const exact = gamma(new D(x)).toNumber();
       expect(gammaFloat(x) / exact, String(x)).toBeCloseTo(1, 12);
     }
+  });
+});
+
+describe('time limit for drawing', () => {
+  function compiled(...lines: string[]) {
+    const g = new Graph();
+    for (const l of lines) g.add(l);
+    return g.drawables[g.drawables.length - 1]!;
+  }
+
+  it('stops a slow recursive function in time and gives NaN for the rest', () => {
+    const d = compiled('f(x) = if(x < 2, x, f(x−1) + f(x−2))', 'f');
+    if (d.kind !== 'curve') throw new Error('kind');
+    work.begin(50);
+    const t = performance.now();
+    const values = [30, 31, 32, 33].map((x) => d.f(x)); // each would take seconds
+    const ms = performance.now() - t;
+    expect(work.end()).toBe(true);
+    expect(ms).toBeLessThan(500);
+    expect(values.every(Number.isNaN)).toBe(true);
+  });
+
+  it('stops a long sum in time', () => {
+    const d = compiled('sum(k, 1, x, 1/k)');
+    if (d.kind !== 'curve') throw new Error('kind');
+    work.begin(30);
+    const t = performance.now();
+    for (let i = 0; i < 2000; i++) d.f(99_000);
+    expect(performance.now() - t).toBeLessThan(400);
+    expect(work.end()).toBe(true);
+  });
+
+  it('leaves quick pictures alone', () => {
+    const d = compiled('f(x) = if(x < 2, x, f(x−1) + f(x−2))', 'f');
+    if (d.kind !== 'curve') throw new Error('kind');
+    work.begin(1000);
+    expect(d.f(10)).toBe(55);
+    expect(work.end()).toBe(false);
+    // and outside a picture there is no limit
+    expect(d.f(20)).toBe(6765);
+  });
+
+  it('climbs a long sequence over several pictures', () => {
+    const d = compiled('r = 3.9', 'p(0) = 0.2', 'p(n+1) = r p(n)(1 − p(n))');
+    if (d.kind !== 'points') throw new Error('kind');
+    let value = NaN;
+    let pictures = 0;
+    while (Number.isNaN(value) && pictures < 200) {
+      work.begin(15);
+      value = d.f(60_000);
+      work.end();
+      pictures++;
+    }
+    expect(pictures).toBeGreaterThan(1);
+    expect(value).toBeGreaterThan(0);
+    expect(value).toBeLessThan(1);
   });
 });

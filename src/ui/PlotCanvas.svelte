@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { work } from '../core/float';
   import type { Drawable, View } from './graph';
   import {
     type Size, bounds, fitY, formatBound, formatTick, formatValue, fromPx, gridStep, homeView, sampleCurve, squareView, toPx, toPy,
@@ -44,20 +45,48 @@
     return () => ro.disconnect();
   });
 
+  /** A finger or the wheel is moving the view: draw quicker, lighter pictures. */
+  let moving = $state(false);
+  /** Another try at a picture that ran out of time (sequence terms are kept in between). */
+  let retry = $state(0);
+  let tries = 0;
+  let lastInputs: unknown[] = [];
+
   // Redraw whenever something visible changes
   $effect(() => {
     const v = view;
     const d = drawables;
     const t = traceX;
     const s = size;
+    const m = moving;
+    void retry;
     if (!canvas || !v || s.width === 0) return;
-    const frame = requestAnimationFrame(() => draw(canvas!, v, s, d, t));
-    return () => cancelAnimationFrame(frame);
+    const inputs = [v, d, t, s, m];
+    if (inputs.some((x, i) => x !== lastInputs[i])) tries = 0;
+    lastInputs = inputs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      const complete = draw(canvas!, v, s, d, t, m);
+      // Unfinished: try again a few times (a long sequence gets further each time)
+      if (!complete && !m && tries < 6) {
+        tries++;
+        timer = setTimeout(() => retry++, 40);
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   });
 
   // ── drawing ────────────────────────────────────────────────────────────────
 
-  function draw(c: HTMLCanvasElement, v: View, s: Size, items: readonly Drawable[], trace: number | undefined) {
+  /** Time for one picture: long enough for a lot, short enough to keep the screen alive. */
+  const TIME_MS = 250;
+  const TIME_MOVING_MS = 80;
+
+  /** Draw one picture; false when it ran out of time and is incomplete. */
+  function draw(c: HTMLCanvasElement, v: View, s: Size, items: readonly Drawable[], trace: number | undefined, light: boolean): boolean {
     const dpr = window.devicePixelRatio || 1;
     if (c.width !== s.width * dpr || c.height !== s.height * dpr) {
       c.width = s.width * dpr;
@@ -67,13 +96,32 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, s.width, s.height);
     grid(g, v, s);
+    work.begin(light ? TIME_MOVING_MS : TIME_MS);
     for (const d of items) {
       if (d.kind === 'curve') curve(g, d.f, d.color, v, s);
       else if (d.kind === 'points') points(g, d, v, s);
       else if (d.kind === 'cobweb') cobweb(g, d, v, s);
-      else bifurcation(g, d, v, s);
+      else bifurcation(g, d, v, s, light);
     }
     if (trace !== undefined) traceOverlay(g, trace, items, v, s);
+    const incomplete = work.end();
+    if (incomplete) unfinished(g, s);
+    return !incomplete;
+  }
+
+  /** A note on a picture that ran out of time. */
+  function unfinished(g: CanvasRenderingContext2D, s: Size) {
+    const text = 'Too much to compute: partly drawn · zoom in';
+    g.font = '12px system-ui, sans-serif';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    const w = g.measureText(text).width + 16;
+    g.fillStyle = COLORS.panel;
+    g.beginPath();
+    g.roundRect(8, s.height - 32, w, 24, 8);
+    g.fill();
+    g.fillStyle = '#ffc34d';
+    g.fillText(text, 16, s.height - 20);
   }
 
   /** Where the axis labels go (also where you grab an axis to stretch it). */
@@ -192,13 +240,17 @@
   }
 
   /** For every pixel column a parameter value; dots where the sequence settles. */
-  function bifurcation(g: CanvasRenderingContext2D, d: Extract<Drawable, { kind: 'bifurcation' }>, v: View, s: Size) {
+  function bifurcation(g: CanvasRenderingContext2D, d: Extract<Drawable, { kind: 'bifurcation' }>, v: View, s: Size, light: boolean) {
     g.fillStyle = d.color;
     g.globalAlpha = 0.5;
-    for (let px = 0; px < s.width; px++) {
-      for (const y of bifurcationColumn(d, fromPx(px + 0.5, v, s))) {
+    // While moving: every other column and fewer dots, so dragging stays smooth
+    const stride = light ? 2 : 1;
+    const keep = light ? 50 : undefined;
+    for (let px = 0; px < s.width; px += stride) {
+      if (work.out) break;
+      for (const y of bifurcationColumn(d, fromPx(px + 0.5, v, s), keep)) {
         const py = toPy(y, v, s);
-        if (py >= 0 && py <= s.height) g.fillRect(px, py - 0.5, 1, 1);
+        if (py >= 0 && py <= s.height) g.fillRect(px, py - 0.5, stride, 1);
       }
     }
     g.globalAlpha = 1;
@@ -349,6 +401,7 @@
   }
 
   function onpointerdown(e: PointerEvent) {
+    moving = true;
     canvas!.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, local(e));
     startGesture();
@@ -400,6 +453,7 @@
     startGesture(); // the remaining finger continues as a pan
     if (pointers.size === 0) {
       gesture = undefined;
+      moving = false;
       onviewend?.();
     }
   }
@@ -413,8 +467,12 @@
     // The wheel over an axis stretches only that axis
     const axis = axisAt(p);
     view = zoomAt(view, size, axis === 'y' ? 1 : f, axis === 'x' ? 1 : f, p.x, p.y);
+    moving = true;
     clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => onviewend?.(), 300);
+    wheelTimer = setTimeout(() => {
+      moving = false;
+      onviewend?.();
+    }, 300);
   }
 
   function change(v: View | undefined) {
@@ -461,7 +519,13 @@
     if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
   }
 
-  const fit = () => view && change(fitY(visibleValues(drawables, view, size), view, size));
+  function fit() {
+    if (!view) return;
+    work.begin(TIME_MS * 2); // heavy formulas: fit to what could be computed in time
+    const values = visibleValues(drawables, view, size);
+    work.end();
+    change(fitY(values, view, size));
+  }
   const square = () => view && change(squareView(view));
   const centre = () => view && change({ ...view, cx: 0, cy: 0 });
 </script>
