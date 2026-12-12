@@ -381,12 +381,13 @@ export const HELP: Record<Mode, ModeHelp> = {
         ],
       },
       {
-        title: 'Sequences and cobweb',
-        summary: 'Sequences are drawn as points; `cobweb` shows the steps.',
+        title: 'Sequences, cobweb and bifurcation',
+        summary: 'Points per term; `cobweb` shows the steps, `bifurc.` the long run.',
         details: [
           { p: 'A sequence like `a(n) = …` is drawn as a point for every whole n.' },
           { p: 'When each term only depends on the one before, `cobweb` draws the rule as a curve and the steps from term to term between it and the line y = x. Try a slider for `r` between 2.8 and 4:' },
           { examples: ['r = 3.2', 'p(0) = 0.2', 'p(n+1) = r p(n)(1 − p(n))'], target: 'graph' },
+          { p: 'When the rule uses a slider, `bifurc.` draws a **bifurcation diagram**: the slider value runs along the x axis, and above each value are the terms the sequence keeps visiting after a few hundred steps. One dot is a resting point, two a 2-cycle, a cloud is chaos. Zoom in (or stretch the x axis) to see the branches split again and again.' },
         ],
       },
       {

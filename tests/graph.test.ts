@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Drawable, Graph, defaultRange, niceStep } from '../src/ui/graph';
+import { bifurcationBounds, bifurcationColumn } from '../src/ui/plotmath';
 
 function graph(...lines: string[]) {
   const g = new Graph();
@@ -105,5 +106,89 @@ describe('slider helpers', () => {
     expect(defaultRange(-35)).toEqual([-100, 100]);
     expect(niceStep(0.1)).toBe(0.1);
     expect(niceStep(0.37)).toBeCloseTo(0.2, 12);
+  });
+});
+
+describe('bifurcation diagram', () => {
+  function logistic() {
+    const g = new Graph();
+    g.add('r = 3.2');
+    g.add('p(0) = 0.2');
+    const seq = g.add('p(n+1) = r p(n)(1 − p(n))');
+    return { g, id: seq.id };
+  }
+
+  it('is offered for a sequence whose rule uses a slider', () => {
+    const { g, id } = logistic();
+    const v = g.views.find((x) => x.id === id)!;
+    expect(v.param).toBe('r');
+    expect(v.bifurcation).toBe(false);
+  });
+
+  it('is not offered without a slider in the rule', () => {
+    const g = new Graph();
+    g.add('u(0) = 1');
+    const seq = g.add('u(n) = 0.5u(n−1) + 2');
+    expect(g.views.find((x) => x.id === seq.id)!.param).toBeUndefined();
+  });
+
+  it('draws the long-term values for each parameter value', () => {
+    const { g, id } = logistic();
+    g.setBifurcation(id, true);
+    const d = g.drawables.find((x) => x.id === id)!;
+    expect(d.kind).toBe('bifurcation');
+    if (d.kind !== 'bifurcation') return;
+    expect(d.param).toBe('r');
+    expect(d.start).toBeCloseTo(0.2);
+    // r = 2.5: one fixed point 1 − 1/r = 0.6
+    const one = bifurcationColumn(d, 2.5);
+    expect(new Set(one.map((y) => y.toFixed(6))).size).toBe(1);
+    expect(one[0]).toBeCloseTo(0.6, 6);
+    // r = 3.2: a 2-cycle; r = 3.5: a 4-cycle
+    expect(new Set(bifurcationColumn(d, 3.2).map((y) => y.toFixed(6))).size).toBe(2);
+    expect(new Set(bifurcationColumn(d, 3.5).map((y) => y.toFixed(6))).size).toBe(4);
+    // r = 3.9: chaos, many different values
+    expect(new Set(bifurcationColumn(d, 3.9).map((y) => y.toFixed(6))).size).toBeGreaterThan(50);
+    // r = 5: runs away
+    expect(bifurcationColumn(d, 5)).toEqual([]);
+  });
+
+  it('does not depend on where the slider is', () => {
+    const { g, id } = logistic();
+    g.setBifurcation(id, true);
+    const before = g.drawables.find((x) => x.id === id)!;
+    g.setSlider(g.views[0]!.id, 1.5);
+    const after = g.drawables.find((x) => x.id === id)!;
+    if (before.kind !== 'bifurcation' || after.kind !== 'bifurcation') throw new Error('kind');
+    expect(bifurcationColumn(after, 3.5)).toEqual(bifurcationColumn(before, 3.5));
+  });
+
+  it('finds the bounded part for the view', () => {
+    const { g, id } = logistic();
+    g.setBifurcation(id, true);
+    const d = g.drawables.find((x) => x.id === id)!;
+    if (d.kind !== 'bifurcation') throw new Error('kind');
+    const b = bifurcationBounds(d, -10, 10)!;
+    // bounded for r from −2 to 4
+    expect(b.xmin).toBeGreaterThan(-2.6);
+    expect(b.xmin).toBeLessThan(-1.9);
+    expect(b.xmax).toBeGreaterThan(3.9);
+    expect(b.xmax).toBeLessThan(4.6);
+    expect(b.ymax).toBeGreaterThan(1);
+    expect(bifurcationBounds(d, 5, 10)).toBeUndefined();
+  });
+
+  it('cobweb and bifurcation exclude each other', () => {
+    const { g, id } = logistic();
+    g.setCobweb(id, true);
+    g.setBifurcation(id, true);
+    let v = g.views.find((x) => x.id === id)!;
+    expect(v.bifurcation).toBe(true);
+    expect(v.cobweb).toBe(false);
+    g.setCobweb(id, true);
+    v = g.views.find((x) => x.id === id)!;
+    expect(v.cobweb).toBe(true);
+    expect(v.bifurcation).toBe(false);
+    expect(g.state().entries.find((e) => e.id === id)!.bifurcation).toBe(false);
   });
 });

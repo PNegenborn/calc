@@ -15,6 +15,8 @@ export interface GraphEntry {
   hidden?: boolean;
   /** Sequences: draw a cobweb diagram instead of points. */
   cobweb?: boolean;
+  /** Sequences: draw a bifurcation diagram over the slider parameter. */
+  bifurcation?: boolean;
   /** Slider range for `k = …` lines. */
   min?: number;
   max?: number;
@@ -41,7 +43,12 @@ export type Drawable =
   /** Sequence a(n) for integer n ≥ start, drawn as points. */
   | { kind: 'points'; id: number; color: string; f: FloatFn; start: number }
   /** Cobweb: the map t → next(t), the line y = t and the path through the terms. */
-  | { kind: 'cobweb'; id: number; color: string; map: FloatFn; terms: number[] };
+  | { kind: 'cobweb'; id: number; color: string; map: FloatFn; terms: number[] }
+  /**
+   * Bifurcation: for every value p of a parameter (along the x axis), where the
+   * sequence t → map(t, p) ends up, starting at `start`.
+   */
+  | { kind: 'bifurcation'; id: number; color: string; map: FloatFn; start: number; param: string };
 
 export interface EntryView {
   id: number;
@@ -57,6 +64,9 @@ export interface EntryView {
   name?: string;
   canCobweb?: boolean;
   cobweb?: boolean;
+  /** Sequences: the slider that a bifurcation diagram runs over, if there is one. */
+  param?: string;
+  bifurcation?: boolean;
 }
 
 const COBWEB_STEPS = 40;
@@ -135,6 +145,15 @@ export class Graph {
     const e = this.find(id);
     if (!e) return;
     e.cobweb = on;
+    if (on) e.bifurcation = false;
+    this.recompute();
+  }
+
+  setBifurcation(id: number, on: boolean): void {
+    const e = this.find(id);
+    if (!e) return;
+    e.bifurcation = on;
+    if (on) e.cobweb = false;
     this.recompute();
   }
 
@@ -186,6 +205,9 @@ export class Graph {
       }
     });
 
+    // The sliders, in list order (a bifurcation diagram can run over one of them)
+    const sliders = pending.flatMap((p) => (p.kind !== 'expr' && p.kind !== 'function' && p.slider ? [p.slider.name] : []));
+
     // 2. Compile what has to be drawn, now that all definitions are known
     const compiler = new FloatCompiler(engine);
     this.drawList = [];
@@ -215,14 +237,27 @@ export class Graph {
           if (!p.general) return { ...base, kind: 'definition', note: 'base case' };
           const map = cobwebMap(fn, compiler);
           const seq = compiler.userFunction(p.name)!;
-          if (entry.cobweb && map) {
+          // A bifurcation diagram runs over a slider that the rule uses
+          const param = map ? sliders.find((name) => usesName(generalCase(fn)!.body, name)) : undefined;
+          const bif = param ? bifurcationMap(fn, compiler, param) : undefined;
+          if (entry.bifurcation && bif) {
+            this.draw(entry, { kind: 'bifurcation', id: entry.id, color: entry.color, map: bif, start: seq(sequence), param: param! });
+          } else if (entry.cobweb && map) {
             const terms: number[] = [];
             for (let k = 0; k <= COBWEB_STEPS; k++) terms.push(seq(sequence + k));
             this.draw(entry, { kind: 'cobweb', id: entry.id, color: entry.color, map, terms });
           } else {
             this.draw(entry, { kind: 'points', id: entry.id, color: entry.color, f: seq, start: sequence });
           }
-          return { ...base, kind: 'sequence', name: p.name, canCobweb: !!map, cobweb: !!(entry.cobweb && map) };
+          return {
+            ...base,
+            kind: 'sequence',
+            name: p.name,
+            canCobweb: !!map,
+            cobweb: !!(entry.cobweb && map && !(entry.bifurcation && bif)),
+            param: bif ? param : undefined,
+            bifurcation: !!(entry.bifurcation && bif),
+          };
         }
         return { ...base, kind: p.slider ? 'slider' : p.kind, error: p.error, note: p.note, slider: p.slider };
       } catch (e) {
@@ -309,7 +344,7 @@ function sequenceStart(f: UserFunction): number | undefined {
  * Undefined when the rule uses n itself or reaches back further than one term.
  */
 function cobwebMap(f: UserFunction, compiler: FloatCompiler): FloatFn | undefined {
-  const general = [...f.cases.values()].find((c) => c.params[0]?.kind === 'var');
+  const general = generalCase(f);
   const p = general?.params[0];
   if (!general || p?.kind !== 'var') return undefined;
   const previous = p.offset - 1; // the previous term is f(p + offset − 1)
@@ -318,6 +353,41 @@ function cobwebMap(f: UserFunction, compiler: FloatCompiler): FloatFn | undefine
     return compiler.compile(general.body, ['t'], { self: { name: f.name, as: 't' } });
   } catch {
     return undefined;
+  }
+}
+
+/** The general rule a(n) = … of a sequence. */
+function generalCase(f: UserFunction) {
+  return [...f.cases.values()].find((c) => c.params[0]?.kind === 'var');
+}
+
+/** The map (t, p) → next term, with the slider p as a variable instead of its value. */
+function bifurcationMap(f: UserFunction, compiler: FloatCompiler, param: string): FloatFn | undefined {
+  try {
+    return compiler.compile(generalCase(f)!.body, ['t', param], { self: { name: f.name, as: 't' } });
+  } catch {
+    return undefined;
+  }
+}
+
+/** Does the expression use this name? */
+function usesName(e: Expr, name: string): boolean {
+  switch (e.type) {
+    case 'name':
+      return e.name === name;
+    case 'prefix':
+    case 'postfix':
+      return usesName(e.arg, name);
+    case 'binary':
+      return usesName(e.left, name) || usesName(e.right, name);
+    case 'call':
+      return e.args.some((a) => usesName(a, name));
+    case 'matrix':
+      return e.rows.some((r) => r.some((a) => usesName(a, name)));
+    case 'list':
+      return e.items.some((a) => usesName(a, name));
+    default:
+      return false;
   }
 }
 

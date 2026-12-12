@@ -3,7 +3,7 @@
   import { type EntryView, Graph, type GraphState, type View } from './graph';
   import type { NotebookState } from './notebook';
   import PlotCanvas from './PlotCanvas.svelte';
-  import { upgradeView, viewFromBounds } from './plotmath';
+  import { bifurcationBounds, upgradeView, viewFromBounds } from './plotmath';
 
   let { incoming, ontaken }: { incoming?: string; ontaken?: () => void } = $props();
 
@@ -40,6 +40,18 @@
     } catch {
       // storage full or blocked: the graph still works, it is just not kept
     }
+  }
+
+  /** Bifurcation on or off; when on, show the part where something happens. */
+  function toggleBifurcation(v: EntryView) {
+    graph.setBifurcation(v.id, !v.bifurcation);
+    const d = graph.drawables.find((x) => x.id === v.id);
+    const slider = graph.views.find((x) => x.slider?.name === v.param)?.slider;
+    if (d?.kind === 'bifurcation' && slider && plotWidth > 0) {
+      const b = bifurcationBounds(d, slider.min, slider.max);
+      if (b) view = viewFromBounds(b, { width: plotWidth, height: plotHeight });
+    }
+    refresh();
   }
 
   function refresh() {
@@ -99,21 +111,31 @@
     refresh();
   }
 
-  const EXAMPLES: { label: string; lines: string[]; cobweb?: boolean; view?: View }[] = [
+  const EXAMPLES: { label: string; lines: string[]; cobweb?: boolean; bifurcation?: boolean; view?: View }[] = [
     { label: 'sin(x)', lines: ['sin(x)'] },
     { label: 'Parabola with a slider', lines: ['a = 1', 'y = a x^2 − 2'] },
     { label: 'Sequence', lines: ['u(0) = 1', 'u(n) = 0.5u(n−1) + 2'] },
     { label: 'Logistic map (cobweb)', lines: ['r = 3.2', 'p(0) = 0.2', 'p(n+1) = r p(n)(1 − p(n))'], cobweb: true },
+    { label: 'Bifurcation diagram', lines: ['r = 3.5', 'p(0) = 0.2', 'p(n+1) = r p(n)(1 − p(n))'], bifurcation: true },
   ];
 
   function example(ex: (typeof EXAMPLES)[number]) {
     let last: EntryView | undefined;
-    for (const l of ex.lines) last = graph.add(l);
+    let first: EntryView | undefined;
+    for (const l of ex.lines) {
+      last = graph.add(l);
+      first ??= last;
+    }
     if (ex.cobweb && last) graph.setCobweb(last.id, true);
+    if (ex.bifurcation && last && first) {
+      graph.setRange(first.id, 2.5, 4); // the slider over the interesting part
+      graph.setBifurcation(last.id, true);
+    }
     // Show where the example happens
     if (plotWidth > 0) {
       const size = { width: plotWidth, height: plotHeight };
       if (ex.cobweb) view = viewFromBounds({ xmin: -0.1, xmax: 1.1, ymin: -0.15, ymax: 1.15 }, size);
+      else if (ex.bifurcation) view = viewFromBounds({ xmin: 2.45, xmax: 4.05, ymin: -0.05, ymax: 1.05 }, size);
       else if (ex.label === 'Sequence') view = viewFromBounds({ xmin: -2, xmax: 22, ymin: -0.5, ymax: 5 }, size);
       else view = { cx: 0, cy: 0, sx: plotWidth / 20, sy: plotWidth / 20 };
     }
@@ -175,8 +197,14 @@
               {#if v.canCobweb}
                 <button class="chip" class:on={v.cobweb} aria-pressed={!!v.cobweb} onclick={() => { graph.setCobweb(v.id, !v.cobweb); refresh(); }}>cobweb</button>
               {/if}
+              {#if v.param}
+                <button class="chip" class:on={v.bifurcation} aria-pressed={!!v.bifurcation} aria-label="bifurcation diagram over {v.param}" onclick={() => toggleBifurcation(v)}>bifurc.</button>
+              {/if}
               <button class="delete" aria-label="delete {v.source}" onclick={() => remove(v.id)}>×</button>
             </div>
+            {#if v.bifurcation}
+              <div class="note">x axis: {v.param} · y: where {v.name}(n) settles</div>
+            {/if}
             {#if v.error}
               <div class="error">{v.error.message}{#if v.error.hint}<span class="hint"> · {v.error.hint}</span>{/if}</div>
             {:else if v.slider}

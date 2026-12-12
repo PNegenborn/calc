@@ -4,6 +4,7 @@
   import {
     type Size, bounds, fitY, formatBound, formatTick, formatValue, fromPx, gridStep, homeView, sampleCurve, squareView, toPx, toPy,
     viewFromBounds, visibleValues, zoomAt,
+    bifurcationColumn,
   } from './plotmath';
 
   let { drawables, view = $bindable(), names, onviewend }: {
@@ -69,7 +70,8 @@
     for (const d of items) {
       if (d.kind === 'curve') curve(g, d.f, d.color, v, s);
       else if (d.kind === 'points') points(g, d, v, s);
-      else cobweb(g, d, v, s);
+      else if (d.kind === 'cobweb') cobweb(g, d, v, s);
+      else bifurcation(g, d, v, s);
     }
     if (trace !== undefined) traceOverlay(g, trace, items, v, s);
   }
@@ -189,6 +191,19 @@
     g.fill();
   }
 
+  /** For every pixel column a parameter value; dots where the sequence settles. */
+  function bifurcation(g: CanvasRenderingContext2D, d: Extract<Drawable, { kind: 'bifurcation' }>, v: View, s: Size) {
+    g.fillStyle = d.color;
+    g.globalAlpha = 0.5;
+    for (let px = 0; px < s.width; px++) {
+      for (const y of bifurcationColumn(d, fromPx(px + 0.5, v, s))) {
+        const py = toPy(y, v, s);
+        if (py >= 0 && py <= s.height) g.fillRect(px, py - 0.5, 1, 1);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
   function cobweb(g: CanvasRenderingContext2D, d: Extract<Drawable, { kind: 'cobweb' }>, v: View, s: Size) {
     // y = t, dashed
     const { xmin, xmax } = bounds(v, s);
@@ -236,6 +251,7 @@
 
     const rows: { color: string; text: string }[] = [];
     for (const d of items) {
+      if (d.kind === 'bifurcation') continue; // a cloud of values: nothing to read at one x
       let label: string;
       let y: number;
       let at = x;

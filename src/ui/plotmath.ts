@@ -91,12 +91,66 @@ export function fitY(values: number[], v: View, s: Size): View | undefined {
   return { ...v, cy: (lo + hi) / 2, sy };
 }
 
+/** Iterations before a bifurcation column is drawn (the start dies out) and drawn after. */
+export const BIF_SETTLE = 300;
+export const BIF_KEEP = 150;
+
+/**
+ * Where the sequence t → map(t, p) ends up for one parameter value p: the terms
+ * after it has settled. Stops early when it runs away (an empty or short list).
+ */
+export function bifurcationColumn(d: Extract<Drawable, { kind: 'bifurcation' }>, p: number, keep = BIF_KEEP): number[] {
+  let t = d.start;
+  for (let k = 0; k < BIF_SETTLE; k++) {
+    t = d.map(t, p);
+    if (!Number.isFinite(t) || Math.abs(t) > 1e12) return [];
+  }
+  const out: number[] = [];
+  for (let k = 0; k < keep; k++) {
+    t = d.map(t, p);
+    if (!Number.isFinite(t) || Math.abs(t) > 1e12) break;
+    out.push(t);
+  }
+  return out;
+}
+
+/**
+ * A view range for a bifurcation diagram over p in [pmin, pmax]: the part where
+ * the sequence stays bounded, with all its values in view. Undefined if it never does.
+ */
+export function bifurcationBounds(d: Extract<Drawable, { kind: 'bifurcation' }>, pmin: number, pmax: number) {
+  const N = 240;
+  const cols: (number[] | undefined)[] = [];
+  for (let i = 0; i <= N; i++) {
+    const col = bifurcationColumn(d, pmin + ((pmax - pmin) * i) / N, 40);
+    cols.push(col.length === 40 ? col : undefined);
+  }
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  cols.forEach((col, i) => {
+    // A single bounded value between runaway ones is a fluke (it hit 0 exactly, say)
+    if (!col || (!cols[i - 1] && !cols[i + 1])) return;
+    const p = pmin + ((pmax - pmin) * i) / N;
+    xmin = Math.min(xmin, p);
+    xmax = Math.max(xmax, p);
+    for (const y of col) {
+      ymin = Math.min(ymin, y);
+      ymax = Math.max(ymax, y);
+    }
+  });
+  if (!(xmax >= xmin)) return undefined;
+  const padX = (xmax - xmin || 1) * 0.04;
+  const padY = (ymax - ymin || 1) * 0.08;
+  return { xmin: xmin - padX, xmax: xmax + padX, ymin: ymin - padY, ymax: ymax + padY };
+}
+
 /** The y values of everything drawn, in the visible x range (for Fit y). */
 export function visibleValues(items: readonly Drawable[], v: View, s: Size): number[] {
   const { xmin, xmax } = bounds(v, s);
   const out: number[] = [];
   for (const d of items) {
-    if (d.kind === 'curve' || d.kind === 'cobweb') {
+    if (d.kind === 'bifurcation') {
+      for (let px = 0; px <= s.width; px += 4) out.push(...bifurcationColumn(d, fromPx(px, v, s), 30));
+    } else if (d.kind === 'curve' || d.kind === 'cobweb') {
       const f = d.kind === 'curve' ? d.f : d.map;
       for (let px = 0; px <= s.width; px += 2) out.push(f(fromPx(px, v, s)));
       if (d.kind === 'cobweb') out.push(...d.terms);
